@@ -1,0 +1,30 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <meta name="theme-color" content="#090e18" />
+    <meta name="referrer" content="no-referrer" />
+    <meta
+      http-equiv="Content-Security-Policy"
+      content="default-src 'self'; connect-src 'self' https://files.rcsb.org; object-src 'none'; base-uri 'none'; form-action 'none'; style-src 'self' 'unsafe-inline'"
+    />
+    <title>LigOpt · Molecular workspace</title>
+    <meta
+      name="description"
+      content="Explore a protein structure, review a recorded ligand optimization run and inspect data quality."
+    />
+    <link rel="icon" href="./assets/mark.svg" type="image/svg+xml" />
+    <link rel="preload" href="./assets/inter.woff2" as="font" type="font/woff2" crossorigin />
+    <link rel="stylesheet" href="./style.css" />
+    <script type="module" src="./app.js"></script>
+  </head>
+  <body>
+    <header id="nav"></header>
+    <main id="app"><p role="status">Loading LigOpt…</p></main>
+    <footer id="footer"></footer>
+    <dialog id="modal"></dialog>
+    <div id="notice" role="status"></div>
+    <noscript>Enable JavaScript to use the 3D viewer.</noscript>
+  </body>
+</html>

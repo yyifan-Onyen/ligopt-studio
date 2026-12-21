@@ -1,0 +1,134 @@
+{
+  "format": "ligopt-review-1",
+  "pdb": "1IEP",
+  "uniprot": "P00520",
+  "method": "interactive",
+  "scoring": "vina",
+  "baseline": "c0000",
+  "selected": "c0002",
+  "seed": 2026,
+  "threshold": 0.5,
+  "steps": 2,
+  "dockings": 3,
+  "available": [
+    "get_task_state",
+    "inspect_ligand",
+    "edit_ligand",
+    "evaluate_candidate",
+    "get_history",
+    "review_failures",
+    "submit_candidate",
+    "inspect_contact_evidence",
+    "inspect_pose_agreement",
+    "check_candidate_assay",
+    "read_pdb_entry",
+    "read_uniprot_record",
+    "read_alphafold_db",
+    "read_string_partners",
+    "read_uniref90_cluster",
+    "read_mmseqs_alignments",
+    "search_assay_evidence"
+  ],
+  "search": {
+    "baseline": -9.807,
+    "selected": -11.976,
+    "passed": true
+  },
+  "review": {
+    "baseline": -12.936,
+    "selected": -8.991,
+    "passed": false,
+    "seed": 2027
+  },
+  "calls": [
+    {
+      "tool": "get_task_state",
+      "error": false
+    },
+    {
+      "tool": "inspect_ligand",
+      "error": false
+    },
+    {
+      "tool": "read_pdb_entry",
+      "error": false
+    },
+    {
+      "tool": "read_uniprot_record",
+      "error": false
+    },
+    {
+      "tool": "search_assay_evidence",
+      "error": false
+    },
+    {
+      "tool": "edit_ligand",
+      "error": false
+    },
+    {
+      "tool": "evaluate_candidate",
+      "error": false
+    },
+    {
+      "tool": "review_failures",
+      "error": false
+    },
+    {
+      "tool": "edit_ligand",
+      "error": false
+    },
+    {
+      "tool": "evaluate_candidate",
+      "error": false
+    },
+    {
+      "tool": "inspect_contact_evidence",
+      "error": false
+    },
+    {
+      "tool": "inspect_pose_agreement",
+      "error": false
+    },
+    {
+      "tool": "check_candidate_assay",
+      "error": false
+    },
+    {
+      "tool": "submit_candidate",
+      "error": false
+    }
+  ],
+  "evidence": {
+    "train": 83,
+    "hits": 3,
+    "ligands": 1,
+    "groups": 3
+  },
+  "dataset": {
+    "counts": {
+      "train": 83,
+      "validation": 6,
+      "test": 12
+    },
+    "overlaps": {
+      "molecules": 0,
+      "compounds": 0,
+      "scaffolds": 0
+    },
+    "groups": 9,
+    "scaffolds": 26,
+    "molecules": 63
+  },
+  "experimentally_validated": false,
+  "insights": {
+    "model": "gpt-4.1-mini",
+    "sections": {
+      "result_en": "The submission passed the search phase with a positive delta of 2.169 but failed the repeat phase showing a negative delta of -3.945. A single run is insufficient since results vary between runs and no experimental validation is provided.",
+      "result_zh": "提交在搜索阶段通过，正增量为2.169，但重复阶段未通过，负增量为-3.945。单次运行不足以验证结果，且无实验验证。",
+      "evidence_en": "The assay data includes 83 training points with 3 hits from 1 ligand across 3 groups. The tools covered 14 calls using 12 distinct tools out of 17 enabled, indicating broad computational coverage.",
+      "evidence_zh": "测定数据包含83个训练点，3个命中来自1个配体，分布在3个组。工具调用14次，使用12种不同工具，覆盖广泛。",
+      "training_en": "Training data are well separated from validation and test sets with zero molecule, compound, or scaffold overlap. Reviewed example decisions and data rights details are needed for further assessment.",
+      "training_zh": "训练数据与验证和测试集分开，分子、化合物和骨架均无重叠。需审查决策示例和数据权利以进行进一步评估。"
+    }
+  }
+}

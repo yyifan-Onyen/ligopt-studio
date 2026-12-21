@@ -1,0 +1,56 @@
+name: Deploy LigOpt
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+    inputs:
+      refresh_ai:
+        type: boolean
+        default: true
+        description: Generate a fresh bilingual interpretation of the public demo
+permissions:
+  contents: read
+concurrency:
+  group: ligopt-pages
+  cancel-in-progress: false
+jobs:
+  build:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm test
+      - name: Prepare public files only
+        run: |
+          mkdir _site
+          cp index.html app.js viewer.js report.js style.css .nojekyll _site/
+          cp -r assets _site/
+      - name: Interpret public demo scores
+        if: github.event_name == 'workflow_dispatch' && inputs.refresh_ai
+        env:
+          OPENAI_API_KEY: ${{ secrets.OPENAI_API_KEY }}
+        run: |
+          node .github/scripts/interpret.mjs assets/example.json generated.json
+          mv generated.json _site/assets/example.json
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: _site
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - name: Publish to GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@v4

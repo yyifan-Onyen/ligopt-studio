@@ -22,7 +22,9 @@ def check_workspace():
         page.goto("http://127.0.0.1:8080/")
         assert page.input_value("#pdb") == ""
         assert not page.locator("canvas, .score").count()
-        tools = page.locator("#rail .tool")
+        groups = page.locator(".overview-groups .tool-group")
+        assert [g.locator(".tool").count() for g in groups.all()] == [6, 1, 3, 6, 1]
+        tools = page.locator(".overview-groups .tool")
         assert tools.count() == 17
         for tool in tools.all():
             assert tool.get_attribute("aria-label") and not tool.inner_text().strip()
@@ -30,6 +32,15 @@ def check_workspace():
         assert page.inner_text("#tool-tip") == tools.first.get_attribute("aria-label")
         tools.first.click()
         page.click('dialog [data-act="close"]')
+        page.click('.stage-link[data-stage="3"]')
+        assert page.input_value("#filter") == "3"
+        assert page.locator(".tool-group").count() == 1
+        assert page.locator(".tool").count() == 6
+        page.select_option("#filter", "all")
+        assert page.locator(".tool-group").count() == 5
+        page.fill("#query", "测定证据")
+        assert page.locator(".tool-group").get_attribute("data-group") == "4"
+        page.click('nav [data-act="home"]')
         page.set_input_files("#local-pdb", {
             "name": "structure.pdb", "mimeType": "text/plain", "buffer": sample
         })
@@ -50,6 +61,14 @@ def check_workspace():
         page.click('[data-act="demo"]')
         page.wait_for_selector(".score")
         assert "Demo replay" in page.inner_text("main")
+        page.click('.stages [data-stage="4"]')
+        assert page.locator(".tool").get_attribute("data-key") == "search_assay_evidence"
+        assert "Prior assays only" in page.inner_text("main")
+        page.select_option("#filter", "all")
+        assert page.locator(".tool").last.get_attribute("data-key") == "submit_candidate"
+        page.click('[data-act="catalog"]')
+        assert page.locator(".tool-group").count() == 5
+        assert page.locator(".tool").count() == 17
         assert not errors, errors
         browser.close()
 

@@ -1,6 +1,6 @@
 import { parsePDB, viewer } from "./viewer.js"
 import { readReport, difference } from "./report.js"
-import { catalog, toolInfo, matchesTool } from "./tools.js"
+import { catalog, stages, toolInfo, matchesTool, groupTools } from "./tools.js"
 
 const $ = (q) => document.querySelector(q)
 const app = $("#app"),
@@ -112,9 +112,9 @@ function entry() {
   </section>
   <section class="collection">
     <div class="head"><h2>${t("Tool library", "工具库")} <span class="total">${catalog.length}</span></h2>
-      <div class="actions">${ib("prev", "chevron-left", t("Previous tools", "上一组工具"))}${ib("next", "chevron-right", t("More tools", "下一组工具"))}<span class="sep"></span>${ib("gallery", "grid-2x2", t("View all tools", "查看全部工具"))}</div>
+      ${button("gallery", "grid-2x2", t("Browse all", "查看全部"), "bare accent")}
     </div>
-    <div class="rail" id="rail">${catalog.map((item) => tile(item.key)).join("")}</div>
+    ${toolGroups(catalog, true)}
   </section>`
 }
 function bindEntry() {
@@ -170,26 +170,9 @@ function bindEntry() {
     drop.classList.remove("drag")
     openFiles(e.dataTransfer.files)
   }
-  const rail = $("#rail")
-  rail.onscroll = updateRail
-  updateRail()
 }
-function scrollRail(direction) {
-  const el = $("#rail")
-  el.scrollBy({
-    left: direction * el.clientWidth,
-    behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "instant" : "smooth",
-  })
-}
-function updateRail() {
-  const el = $("#rail")
-  if (!el) return
-  $('[data-act="prev"]').disabled = el.scrollLeft < 2
-  $('[data-act="next"]').disabled = el.scrollLeft + el.clientWidth >= el.scrollWidth - 2
-}
-window.addEventListener("resize", updateRail)
 
-// Keep labels outside the scrolling tool strip so they aren't clipped.
+// Mount the label above the cards to keep it visible at viewport edges.
 const tip = document.createElement("div")
 let tipButton
 tip.id = "tool-tip"
@@ -353,13 +336,41 @@ function scorePanel() {
  </section>`
 }
 
-const stages = () => [
-  t("Inspection", "任务检查"),
-  t("Evidence", "证据检索"),
-  t("Proposals", "候选提案"),
-  t("Evaluation", "计算评估"),
-  t("Submission", "提交"),
-]
+const stageNumber = (index) => String(index + 1).padStart(2, "0")
+const stageName = (index) => {
+  const stage = stages[index]
+  return stage ? t(stage.en, stage.zh) : t("Other tools", "其他工具")
+}
+const stageNote = (index) => {
+  const stage = stages[index]
+  return stage ? t(stage.note, stage.noteZh) : t("Unclassified in this report", "本报告中未分类")
+}
+const stageLabel = (index) =>
+  index < 0 ? stageName(index) : `${stageNumber(index)} · ${stageName(index)}`
+
+function toolGroups(items, preview = false) {
+  const groups = groupTools(items.map((item) => item.key))
+  return `<div class="stage-groups ${preview ? "overview-groups" : "catalog-groups"}">${groups
+    .map(({ stage, keys }) => {
+      const caption = `<span class="stage-index" aria-hidden="true">${stage < 0 ? "+" : stageNumber(stage)}</span>
+    <span class="stage-info"><strong>${stageName(stage)}</strong><small>${stageNote(stage)}</small></span>`
+      const title = preview
+        ? button(
+            "gallery",
+            "",
+            caption + icon("chevron-right", 15),
+            "stage-link",
+            `data-stage="${stage}" aria-label="${stageLabel(stage)} · ${stageNote(stage)}"`,
+          )
+        : caption
+      return `<section class="tool-group" data-group="${stage}" aria-labelledby="group-${stage}">
+      <h3 id="group-${stage}">${title}</h3>
+      <div class="group-images">${keys.map((key) => tile(key)).join("")}</div>
+    </section>`
+    })
+    .join("")}</div>`
+}
+
 function picture(image) {
   return `<span class="art" aria-hidden="true" style="--col:${(image % 6) * 20}%;--row:${Math.floor(image / 6) * 50}%"></span>`
 }
@@ -373,7 +384,7 @@ function tile(key, order = null, error = false) {
 function showTool(key, order) {
   const tool = toolInfo(key)
   const used = report?.calls.filter((c) => c.tool === key) || []
-  const stage = stages()[tool.stage]
+  const stage = stageLabel(tool.stage)
   const info = report
     ? [
         [t("Calls", "调用次数"), used.length],
@@ -390,7 +401,7 @@ function showTool(key, order) {
     )
   show(
     esc(zh ? tool.zh : tool.en),
-    `<div class="tool-detail">${picture(tool.image)}<div>${stage ? `<span class="badge">${stage}</span>` : ""}
+    `<div class="tool-detail">${picture(tool.image)}<div><span class="badge">${stage}</span>
  <p>${esc(zh ? tool.explanation : tool.description)}</p></div></div>
  ${report ? rows(info) : `<p class="sub">${t("This is a tool reference. Import a completed run to inspect recorded calls.", "这里展示工具说明。导入已完成的报告后，可查看实际调用记录。")}</p>`}
  ${used.length ? button("occurrences", "list-ordered", t("Show calls", "查看调用"), "primary", `data-key="${esc(key)}"`) : ""}`,
@@ -400,11 +411,11 @@ function workflow() {
   return `<section class="card workflow">
  <div class="head"><h2>${icon("workflow", 20)}${t("Workflow", "工作流程")} <span class="divider">${report.calls.length} ${t("tool calls", "次工具调用")}</span></h2>
  ${button("tools", "list-ordered", t("View trace", "查看记录"), "bare accent")}</div>
- <div class="stages">${stages()
-   .map((name, k) => {
+ <div class="stages">${stages
+   .map(({ image }, k) => {
      const calls = report.calls.filter((c) => toolInfo(c.tool).stage === k)
-     const label = `${name} · ${calls.length} ${t(calls.length === 1 ? "call" : "calls", "次调用")}`
-     return `<button data-act="stage" data-stage="${k}" data-tip="${label}" aria-label="${label}">${picture([7, 3, 9, 5, 11][k])}${calls.some((c) => c.error) ? icon("circle-alert", 16) : ""}</button>`
+     const label = `${stageLabel(k)} · ${stageNote(k)} · ${calls.length} ${t(calls.length === 1 ? "tool call" : "tool calls", "次工具调用")}`
+     return `<div class="stage-item"><button data-act="stage" data-stage="${k}" data-tip="${label}" aria-label="${label}">${picture(image)}${calls.some((c) => c.error) ? icon("circle-alert", 16) : ""}</button><span>${stageName(k)}</span><small>${stageNote(k)}</small></div>`
    })
    .join("")}</div>
  </section>`
@@ -461,13 +472,11 @@ function trace() {
          [t("Calls", "调用次数"), report.calls.length],
          [t("Call errors", "调用报错"), report.calls.filter((c) => c.error).length],
        ])
-     : `<p>${t("Select an illustration to explore a tool. Available tools depend on the run.", "点选插图了解工具。实际可用工具由运行配置决定。")}</p>`
+     : `<p>${t("Browse tools by stage. Select an illustration for details.", "按工作流阶段浏览工具，点选插图查看详情。")}</p>`
  }
  <div class="filters"><label class="field">${icon("search")}<input type="search" id="query" aria-label="${t("Find a tool", "查找工具")}" placeholder="${t("Find a tool", "查找工具")}" value="${esc(query)}"></label>
  <label class="select"><select id="filter" aria-label="${t("Workflow stage", "阶段")}"><option value="all">${t("All stages", "全部阶段")}</option>
- ${stages()
-   .map((name, i) => `<option value="${i}" ${filter === String(i) ? "selected" : ""}>${name}</option>`)
-   .join("")}</select>${icon("chevron-down", 16)}</label></div>
+ ${stages.map((_, i) => `<option value="${i}" ${filter === String(i) ? "selected" : ""}>${stageLabel(i)}</option>`).join("")}</select>${icon("chevron-down", 16)}</label></div>
  <div id="trace-table"></div>
  </section>`
 }
@@ -479,9 +488,15 @@ function fillTrace() {
       ? report.available.map((key) => ({ key }))
       : catalog
   const matches = items.filter(({ key }) => matchesTool(key, query, filter))
-  $("#trace-table").innerHTML = matches.length
-    ? `<div class="tool-grid ${timeline ? "timeline" : ""}">${matches.map((item) => tile(item.key, item.order, item.error)).join("")}</div>`
-    : `<p>${t("No matching tools in this view.", "当前视图没有符合条件的工具。")}</p>`
+  hideTip()
+  const context =
+    timeline && filter !== "all" ? `<p class="trace-note">${stageNote(Number(filter))}</p>` : ""
+  const results = !matches.length
+    ? `<p role="status">${t("No matching tools in this view.", "当前视图没有符合条件的工具。")}</p>`
+    : timeline
+      ? `<div class="tool-grid timeline">${matches.map((item) => tile(item.key, item.order, item.error)).join("")}</div>`
+      : toolGroups(matches)
+  $("#trace-table").innerHTML = context + results
 }
 
 function audit() {
@@ -901,7 +916,7 @@ function help() {
     <p>${t("Enter a four-character PDB ID to open a public structure, or a UniProt accession to see the protein record and choose a linked structure. Lookups send the identifier to RCSB PDB or UniProt.", "输入四位 PDB 编号可查看公开结构，输入 UniProt 主编号可查看蛋白记录并选择关联结构。查询时会向相应的公开数据库发送编号。")}</p>
     <p>${t("You can also drop a local .pdb or .ent file up to 10 MB. Files and notes stay in this tab. Drag to rotate the structure and scroll to zoom. Export the brief before leaving.", "也可以拖入不超过 10 MB 的本地 .pdb 或 .ent 文件。文件和备注仅在本页处理。拖动可旋转结构，滚轮可缩放。离开前请导出项目需求。")}</p>
     <h3>${t("Explore the tools", "浏览工具")}</h3>
-    <p>${t("Hover or focus to see a tool name. Select its picture for details. Import a completed LigOpt report to inspect recorded calls and scores. This site does not run docking or training.", "悬停或用键盘聚焦可显示工具名称，点选图片可查看说明。导入已完成的 LigOpt 报告可查看实际调用和评分。网页不执行对接或训练。")}</p>
+    <p>${t("The library groups tools by the five workflow stages. Hover or focus to see a tool name. Select its picture for details. Import a completed LigOpt report to inspect recorded calls and scores. This site does not run docking or training.", "工具库按五个阶段分类。悬停或用键盘聚焦可显示工具名称，点选图片可查看说明。导入已完成的 LigOpt 报告可查看实际调用和评分。网页不执行对接或训练。")}</p>
     <h3>${t("Optional example", "可选示例")}</h3>
     <p>${t("The ABL1 example replays an archived run and displays its original crystal reference. The submitted candidate has no experimental validation. The AI commentary was saved with the report.", "ABL1 示例回放归档记录，结构图展示原始晶体参照。提交候选尚未经过实验验证。AI 解读已随报告保存。")}</p>
     <p>${link("https://www.rcsb.org/structure/1IEP", "RCSB PDB · 1IEP")} · ${link("https://www.uniprot.org/uniprotkb/P00520", "UniProt · P00520")}</p>`,
@@ -941,12 +956,10 @@ const actions = {
   demo: openExample,
   start: resetWorkspace,
   inspect: (btn) => showTool(btn.dataset.key, btn.dataset.order),
-  prev: () => scrollRail(-1),
-  next: () => scrollRail(1),
-  gallery: () => {
+  gallery: (btn) => {
     mode = "catalog"
     query = ""
-    filter = "all"
+    filter = btn.dataset.stage ?? "all"
     navigate("tools")
   },
   occurrences: (btn) => {

@@ -1,5 +1,6 @@
 """Optional Playwright regression checks against a locally served workspace."""
 
+import json
 from pathlib import Path
 
 from playwright.sync_api import sync_playwright
@@ -69,6 +70,45 @@ def check_workspace():
         page.click('[data-act="catalog"]')
         assert page.locator(".tool-group").count() == 5
         assert page.locator(".tool").count() == 17
+        page.click('[data-act="new"]')
+        page.click('[data-act="question"]')
+        page.fill("#project-name", "Study")
+        page.fill("#start-id", "1IEP")
+        page.fill("#start-question", "Is the submitted score reproducible?")
+        page.select_option("#start-goal", "review")
+        page.click("#project-form button[type=submit]")
+        page.fill("#criteria", "Both checks must pass")
+        page.click('[data-act="import"]')
+        sample_path = Path(__file__).resolve().parents[1] / "assets/example.json"
+        raw = json.loads(sample_path.read_text())
+
+        def report_file(name, pdb):
+            return {"name": name, "mimeType": "application/json",
+                    "buffer": json.dumps({**raw, "pdb": pdb}).encode()}
+
+        page.set_input_files("#json", report_file("other.json", "4HHB"))
+        page.wait_for_selector("#import-error:not(:empty)")
+        page.set_input_files("#json", [
+            report_file("other.json", "4HHB"), report_file("one.json", "1IEP"),
+            report_file("two.json", "1IEP"),
+        ])
+        page.wait_for_selector(".match-option")
+        assert page.locator(".match-option").count() == 2
+        page.locator(".match-option").first.click()
+        page.wait_for_selector(".case-review")
+        assert "Both checks must pass" in page.inner_text(".case-review")
+        with page.expect_download() as download:
+            page.click('[data-act="export"]')
+        project = json.loads(download.value.path().read_text())
+        assert project["assessment"]["issues"] == ["not_reproduced"]
+        page.click('[data-act="new"]')
+        page.click('dialog [data-act="start"]')
+        page.click('[data-act="import"]')
+        page.set_input_files("#json", {"name": "project.json", "mimeType": "application/json",
+                                        "buffer": json.dumps(project).encode()})
+        page.wait_for_selector(".case-review")
+        page.click('nav [data-act="home"]')
+        assert page.input_value("#criteria") == "Both checks must pass"
         assert not errors, errors
         browser.close()
 

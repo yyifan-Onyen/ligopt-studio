@@ -2388,3 +2388,441 @@ input[type="checkbox"] {
     transition: none !important;
   }
 }
+/* A scientist's working brief and printable review */
+.heading .actions {
+  flex-wrap: wrap;
+}
+.heading > div:first-child {
+  min-width: 0;
+}
+.example {
+  flex-wrap: wrap;
+}
+.question-start {
+  font-weight: 580;
+}
+.project-form,
+.brief-form {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+.brief-form {
+  margin-top: 20px;
+  gap: 13px;
+}
+.brief-form #setup-error:empty {
+  display: none;
+}
+.brief-form button[type="submit"] {
+  align-self: flex-end;
+}
+.form-label {
+  display: grid;
+  gap: 7px;
+  font-weight: 570;
+  min-width: 0;
+}
+.form-label textarea,
+.form-label input,
+.form-label select {
+  margin: 0;
+  font-weight: 420;
+  line-height: 1.55;
+  background: #fff;
+  white-space: normal;
+  color: var(--ink);
+}
+.form-label select {
+  width: 100%;
+  height: 43px;
+}
+.form-label textarea {
+  min-height: 76px;
+  height: 82px;
+}
+.form-label #notes,
+.form-label #start-question {
+  min-height: 104px;
+}
+.form-label textarea::placeholder,
+.form-label input::placeholder {
+  color: #817365;
+}
+.project-controls,
+.project-footer,
+.project-footer > span {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  flex-wrap: wrap;
+}
+.project-form .project-controls {
+  margin-top: auto;
+}
+.case-details .project-form {
+  gap: 13px;
+}
+.case-details .project-form textarea {
+  min-height: 66px;
+  height: 68px;
+}
+.project-reference {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  text-align: center;
+  background: radial-gradient(ellipse at 50% 28%, #ffebcf, #fefaf3 60%, #fffdf9);
+}
+.project-reference .art {
+  width: min(45%, 205px);
+}
+.project-reference p {
+  max-width: 430px;
+  margin: 0 auto 8px;
+}
+.project-reference .file {
+  max-width: 280px;
+}
+.project-reference #problem:empty {
+  display: none;
+}
+.project-footer {
+  margin: 22px 0;
+  justify-content: space-between;
+}
+.project-footer > span {
+  color: var(--muted);
+  font-size: 0.88rem;
+  gap: 7px;
+}
+.project-id {
+  margin-top: 14px;
+}
+.review-intro {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 24px;
+  background:
+    radial-gradient(ellipse 46% 145% at 92% 64%, #ffe1af80, transparent),
+    linear-gradient(100deg, #fffefa, #fff6ec);
+  padding-inline: clamp(22px, 3.2vw, 48px);
+}
+.review-intro > div {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.review-intro h1 {
+  font-family: var(--serif);
+  line-height: 1.1;
+  font-weight: 510;
+  font-size: clamp(2.1rem, 3.7vw, 3.45rem);
+  letter-spacing: -0.045em;
+  margin-top: 12px;
+}
+:lang(zh-CN) .review-intro h1 {
+  font-family: inherit;
+  font-size: clamp(1.75rem, 2.8vw, 2.5rem);
+  font-weight: 630;
+}
+.review-intro .total {
+  font-size: 1rem;
+  vertical-align: middle;
+}
+.review-intro p {
+  margin: 10px 0 20px;
+  max-width: 760px;
+}
+.review-intro .art {
+  width: min(22%, 192px);
+  margin-right: 3%;
+}
+.review-intro small {
+  color: #ad4918;
+  font-weight: 580;
+  letter-spacing: 0.01em;
+}
+.review-metrics {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 12px;
+  margin-top: 20px;
+}
+.review-metrics div {
+  padding: 18px 20px;
+  border: 1px solid var(--border);
+  border-radius: 16px;
+  background: #fffdfa;
+}
+.review-metrics b {
+  display: block;
+  font-size: 1.65rem;
+  color: var(--accent);
+  overflow-wrap: anywhere;
+  margin-top: 3px;
+}
+.brief-line {
+  margin-top: 15px;
+  white-space: pre-wrap;
+  word-break: break-word;
+  overflow-wrap: anywhere;
+}
+.brief-line small {
+  display: block;
+  margin-bottom: 4px;
+}
+.findings {
+  padding: 0;
+  list-style: none;
+  line-height: 1.55;
+}
+.findings li {
+  display: flex;
+  gap: 11px;
+  padding: 11px 0;
+  border-bottom: 1px solid #eee2d6;
+}
+.findings li:before {
+  content: "";
+  flex: none;
+  width: 7px;
+  height: 7px;
+  margin-top: 9px;
+  border-radius: 50%;
+  background: #db6528;
+}
+.case-stages,
+.proofs {
+  margin-top: 20px;
+}
+.case-stages h2 {
+  margin-bottom: 14px;
+}
+.case-stage {
+  display: flex;
+  gap: 18px;
+  align-items: center;
+  padding: 9px 0;
+  border-top: 1px solid #eee2d6;
+}
+.case-stage .art {
+  width: 52px;
+}
+.case-stage small {
+  display: block;
+  margin-top: 3px;
+}
+.case-stage button {
+  margin-left: auto;
+}
+.proofs dd {
+  font: 0.82rem/1.5 monospace;
+  overflow-wrap: anywhere;
+  min-width: 0;
+}
+.proofs dl div {
+  gap: 12px;
+}
+dialog details {
+  margin-top: 18px;
+}
+dialog summary {
+  color: var(--accent);
+  cursor: pointer;
+  font-size: 0.9rem;
+}
+@media (max-width: 980px) {
+  .intake-grid {
+    grid-template-columns: 1fr 1fr;
+  }
+  .project-controls {
+    gap: 9px;
+  }
+}
+@media (max-width: 790px) {
+  .intake-grid {
+    grid-template-columns: 1fr;
+  }
+  .intake-grid .project-form {
+    grid-row: 1;
+  }
+  .form-label input,
+  .form-label textarea,
+  .form-label select {
+    font-size: 1rem;
+  }
+  .review-metrics {
+    grid-template-columns: repeat(2, 1fr);
+  }
+  .review-metrics div {
+    padding: 13px 15px;
+  }
+  .review-metrics b {
+    font-size: 1.3rem;
+  }
+}
+@media (max-width: 580px) {
+  .review-intro .art {
+    display: none;
+  }
+  .project-controls button {
+    font-size: 0.84rem;
+  }
+  .project-form,
+  .case-review .pad,
+  .project-reference,
+  .case-details .intake {
+    padding: 18px;
+  }
+  .case-stage {
+    gap: 10px;
+  }
+  .case-stage .art {
+    width: 39px;
+  }
+  .case-stage strong,
+  .case-stage button {
+    font-size: 0.82rem;
+  }
+  .case-stage small {
+    font-size: 0.76rem;
+  }
+  .example {
+    gap: 8px;
+  }
+  .question-start {
+    font-size: 0.81rem;
+    gap: 6px;
+  }
+  .example .sep {
+    display: none;
+  }
+  .heading .actions {
+    row-gap: 8px;
+  }
+  .proofs dl div {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 2px;
+  }
+  .proofs dd {
+    text-align: left;
+  }
+}
+@media print {
+  @page {
+    margin: 15mm;
+  }
+  body:has(.case-review) {
+    background: white;
+    font: 10.5pt/1.45 sans-serif;
+  }
+  html:has(.case-review) {
+    background: white;
+  }
+  body:has(.case-review)
+    :is(header, footer, button:not([data-act="stage"]), .heading, .art, dialog, #notice, #tool-tip) {
+    display: none !important;
+  }
+  main:has(.case-review) {
+    width: 100%;
+  }
+  .case-review .card,
+  .review-metrics div {
+    background: white;
+    box-shadow: none;
+    border: 1px solid #ccc;
+    border-radius: 10px;
+    break-inside: avoid;
+    padding: 14px;
+  }
+  .case-review .support {
+    display: block;
+    margin: 0;
+  }
+  .case-review .support .card,
+  .case-stages,
+  .proofs,
+  .review-metrics {
+    margin-top: 12px;
+  }
+  .case-review .review-intro h1 {
+    font-size: 22pt;
+  }
+  .case-review .review-intro p {
+    margin-bottom: 0;
+  }
+  .review-metrics {
+    grid-template-columns: repeat(4, 1fr);
+  }
+  .review-metrics b {
+    font-size: 15pt;
+  }
+  .case-stage {
+    break-inside: avoid;
+    padding: 5px 0;
+  }
+  .case-stage small {
+    display: inline;
+    margin-left: 12px;
+  }
+  .brief-line,
+  .proofs dl div,
+  .findings li {
+    break-inside: avoid;
+  }
+  .proofs dd {
+    font-size: 8pt;
+  }
+}
+.match-option {
+  width: 100%;
+  display: grid;
+  justify-content: start;
+  text-align: left;
+  padding: 12px;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  margin-bottom: 8px;
+}
+.match-option small {
+  font-size: 0.79rem;
+}
+@media print {
+  .case-review .archive-pair {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 12px;
+    break-inside: avoid;
+  }
+  .case-review dl {
+    margin-top: 6px;
+  }
+  .case-review dl div {
+    min-height: 0;
+    padding: 6px 0;
+    gap: 6px;
+    align-items: baseline;
+  }
+  .case-review dl dt,
+  .case-review dl dd {
+    font-size: 9pt;
+  }
+  .case-review .proofs dd {
+    font-size: 7.7pt;
+  }
+  .case-review .case-stage button {
+    display: block !important;
+    min-height: 0;
+    font-size: 9pt;
+  }
+  .case-stage button .icon {
+    display: none;
+  }
+  .case-review .review-intro small:before {
+    content: "LigOpt Studio   /   ";
+  }
+}

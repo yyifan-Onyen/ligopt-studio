@@ -1,6 +1,18 @@
+import { projectView } from "./project-view.js"
+import {
+  idPattern,
+  makeBrief,
+  makeProject,
+  matchIdentity,
+  matchingReports,
+  readProject,
+  restoreTarget,
+  fingerprint,
+} from "./project.js"
 import { parsePDB, viewer } from "./viewer.js"
 import { readReport, difference } from "./report.js"
 import { catalog, stages, toolInfo, matchesTool, groupTools } from "./tools.js"
+let reportSource = {}
 
 const $ = (q) => document.querySelector(q)
 const app = $("#app"),
@@ -80,7 +92,7 @@ function top() {
         button(key, id, label, tab === key ? "active" : "", tab === key ? 'aria-current="page"' : ""),
       )
       .join("")}</nav>
-    <div class="actions">${button("lang", "globe", zh ? "EN" : "中文", "bare language")}${ib("help", "circle-help", t("Guide", "使用说明"))}<span class="sep"></span>${first ? button("import", "upload", t("Import run", "导入报告"), "dark") : button("new", "plus", t("New target", "新靶点"), "primary")}</div>
+    <div class="actions">${button("lang", "globe", zh ? "EN" : "中文", "bare language")}${ib("help", "circle-help", t("Guide", "使用说明"))}<span class="sep"></span>${first ? button("import", "folder-open", t("Open file", "打开文件"), "dark") : button("new", "plus", t("New project", "新项目"), "primary")}</div>
   </div>`
   $("#footer").innerHTML =
     `<div class="container foot"><span>${icon("shield-check", 16)}${t("Local files stay in your browser", "本地文件仅在浏览器中处理")}</span>${link("https://github.com/yyifan-Onyen/ligopt-studio", t("Source on GitHub", "GitHub 源码"))}</div>`
@@ -93,7 +105,7 @@ function entry() {
     </div>
     <div class="launch-content">
      <h1>${t("Explore a <em>protein</em>", "探索你的<em>靶点</em>")}</h1>
-     <p>${t("Look up a public structure or open your own protein file.", "输入蛋白编号，或打开自己的结构文件。")}</p>
+     <p>${t("Load a structure or start with your research question.", "载入靶点结构，或从你的研究问题开始。")}</p>
      <form id="pdb-form" class="lookup" novalidate>
       ${icon("search", 22)}
       <input id="pdb" placeholder="${t("PDB or UniProt ID", "PDB 或 UniProt 编号")}" aria-label="${t("PDB or UniProt ID", "PDB 或 UniProt 编号")}" spellcheck="false" aria-describedby="problem" autocomplete="off" value="${esc(draftID)}">
@@ -106,8 +118,8 @@ function entry() {
        <input type="file" id="local-pdb" accept=".pdb,.ent" aria-label="${t("Open local PDB file", "打开本地 PDB 文件")}">
      </label>
      <div id="problem" role="status" class="warn"></div>
-     <div class="example"><span>${t("Try an example", "试用示例")}</span>
-     ${button("demo", "play", t("ABL1 kinase", "ABL1 激酶"), "example-btn")}</div>
+     <div class="example">${button("question", "clipboard-check", t("Start with a question", "从研究问题开始"), "bare accent question-start")}<span class="sep"></span>
+     ${button("demo", "play", t("ABL1 example", "ABL1 示例"), "example-btn")}</div>
     </div>
   </section>
   <section class="collection">
@@ -130,7 +142,7 @@ function bindEntry() {
   $("#pdb-form").onsubmit = (e) => {
     e.preventDefault()
     const id = field.value.trim().toUpperCase()
-    if (!/^(?:[0-9][A-Z0-9]{3}|[A-Z0-9]{6}|[A-Z0-9]{10})$/.test(id)) {
+    if (!idPattern.test(id)) {
       cancelPending()
       problem.textContent = t(
         "Use a 4-character PDB ID or a 6- or 10-character UniProt ID.",
@@ -231,12 +243,13 @@ function heading() {
     model?.resolution ? esc(model.resolution) + " Å" : "",
   ].filter(Boolean)
   return `<section class="heading"><div><div class="title"><h1>${esc(name)}</h1>
- <span class="badge">${icon(target ? "clipboard-check" : isDemo ? "history" : "folder-open", 14)}${target ? t("Intake", "受理清单") : isDemo ? t("Demo replay", "演示回放") : t("Local report", "本地报告")}</span></div>
+ <span class="badge">${icon(target ? "clipboard-check" : isDemo ? "history" : "folder-open", 14)}${target ? t("Project", "研究项目") : isDemo ? t("Demo replay", "演示回放") : t("Local report", "本地报告")}</span></div>
  <div class="meta">${meta.map((m) => `<span>${m}</span>`).join("")}</div></div>
  <div class="actions">
- ${!target && report.insights ? button("ai", "sparkles", t("AI review", "AI 解读"), "ai") : ""}
- ${button("import", "upload", t("Import run", "导入报告"))}
- ${button("export", "download", target ? t("Export brief", "导出需求") : t("Export report", "导出报告"))}</div></section>`
+ ${report?.insights ? button("ai", "sparkles", t("AI review", "AI 解读"), "ai") : ""}
+ ${target ? (tab === "review" ? button("home", "clipboard-check", t("Edit brief", "编辑需求")) : button("review", "scan", t("Review project", "审查项目"), "primary")) : report.pdb || report.uniprot ? button("fromRun", "clipboard-check", t("Create project", "创建项目")) : ""}
+ ${!target ? button("import", "upload", t("Open file", "打开文件")) : ""}
+ ${button("export", "download", target ? (report || tab === "review" ? t("Save project", "保存项目") : t("Save brief", "保存需求")) : t("Export report", "导出报告"))}</div></section>`
 }
 function viewerPanel() {
   const title = t("Structure viewer", "结构查看器")
@@ -251,7 +264,7 @@ function viewerPanel() {
  <div class="viewer-buttons">${ib("in", "plus", t("Zoom in", "放大"))}${ib("out", "minus", t("Zoom out", "缩小"))}${ib("reset", "rotate-ccw", t("Reset view", "重置视图"))}</div>
  <div class="viewer-bottom"><span class="chain"><span class="swatch"></span>${t("Chain", "链")} ${esc(model.chain)}</span>
  ${model.atoms.length ? button("ligand", "", `<span class="dot gold"></span>${t("Reference", "参照配体")} · STI`, "bare", `aria-pressed="${ligand}"`) : ""}
- ${target?.options ? button("change-pdb", "layers", t("Other entries", "其他结构"), "bare") : `<span class="hint">${icon("move-3d", 16)}${t("Drag to rotate", "拖动旋转")}</span>`}</div>
+ ${target?.options && !report ? button("change-pdb", "layers", t("Other entries", "其他结构"), "bare") : `<span class="hint">${icon("move-3d", 16)}${t("Drag to rotate", "拖动旋转")}</span>`}</div>
  </section>`
 }
 function mountViewer() {
@@ -502,7 +515,7 @@ function fillTrace() {
 function audit() {
   const d = report.dataset
   if (!d)
-    return `<section class="card pad page"><h2>${t("Data audit unavailable", "暂无数据审查")}</h2><p>${t("This run has no split report. To check the original data, export again with the matching assay file when available.", "此记录没有数据划分报告。若运行已绑定测定文件，导出时请附上原始划分表。")}</p>${button("import", "upload", t("Import report", "导入报告"))}</section>`
+    return `<section class="card pad page"><h2>${t("Data audit unavailable", "暂无数据审查")}</h2><p>${t("This run has no split report. To check the original data, export again with the matching assay file when available.", "此记录没有数据划分报告。若运行已绑定测定文件，导出时请附上原始划分表。")}</p>${target ? button("home", "clipboard-check", t("Edit brief", "编辑需求")) : button("import", "upload", t("Open file", "打开文件"))}</section>`
   const total = sum(d.counts),
     pass = !sum(d.overlaps) && Object.values(d.counts).every((v) => v > 0)
   const sets = [t("Train", "训练"), t("Validation", "验证"), t("Test", "测试")]
@@ -547,26 +560,264 @@ const checks = () => [
   t("Starting ligand available", "已有起始配体"),
   t("Constraints and success criteria agreed", "已商定约束和成功标准"),
 ]
+const views = projectView({ t, esc, icon, button, picture, checks, rows })
+function currentProject() {
+  return makeProject(makeBrief(target, model?.chain, checks()), report, target.provenance)
+}
 function intake() {
-  return `<div class="split">${viewerPanel()}<section class="card pad intake"><h2>${icon("clipboard-check", 20)}${t("Project intake", "项目受理")}<span id="count"></span></h2><p>${t("Confirm with the project scientist. These are self-reported checks.", "请与领域专家逐项确认。以下为人工核对项。")}</p>
- ${checks()
-   .map(
-     (v, i) =>
-       `<label class="check"><input type="checkbox" data-check="${i}" ${target.checks[i] ? "checked" : ""}>${v}</label>`,
-   )
-   .join("")}
- <div class="status" id="status"></div>
- </section></div><section class="card pad notes"><h2>${t("Research question", "研究问题")}</h2>
- <p>${esc(model?.title)}</p><textarea maxlength="3000" id="notes" aria-label="${t("Research question", "研究问题")}" placeholder="${t("Describe the question, evidence and decision your team needs to make.", "描述研究问题、已有证据和团队需要作出的决定。")}">${esc(target.notes)}</textarea>
- <p>${t("Your notes and files stay in this tab. Export the brief before leaving. No design run has started.", "备注与文件只在当前页面中处理，离开前请导出需求。此页面没有启动设计任务。")}</p></section>`
+  return views.intake(
+    target,
+    report,
+    model || target.options ? viewerPanel() : views.reference(target),
+    !!model,
+  )
 }
 function count() {
   const n = target.checks.filter(Boolean).length
   $("#count").textContent = n + " / 5"
   $("#status").textContent =
     n === 5
-      ? t("Ready for expert review · No computation started", "可以交由专家复查 · 未启动计算")
+      ? t("All five items self-reported", "五项均由用户确认")
       : t("Pending confirmations", "待确认事项") + " · " + (5 - n)
+}
+function bindProject() {
+  count()
+  for (const [id, el] of Object.entries({
+    notes: $("#notes"),
+    criteria: $("#criteria"),
+    constraints: $("#constraints"),
+    sources: $("#sources"),
+    decision: $("#decision"),
+  })) {
+    el.oninput = () => (target[id] = el.value)
+  }
+  $("#objective").onchange = (e) => {
+    target.objective = e.target.value
+    $("#training-fields").hidden = target.objective !== "training"
+  }
+  for (const key of ["rights", "examples"])
+    $("#" + key).onchange = (e) => (target[key] = e.target.checked)
+  document.querySelectorAll("[data-check]").forEach(
+    (input) =>
+      (input.onchange = () => {
+        target.checks[+input.dataset.check] = input.checked
+        count()
+      }),
+  )
+  const file = $("#restore-file")
+  if (file)
+    file.onchange = (e) => {
+      const source = e.target.files[0]
+      if (source) loadStructure(null, source, true)
+      e.target.value = ""
+    }
+}
+function startQuestion() {
+  show(t("Start a project", "新建项目"), views.setup())
+  $("#project-form").onsubmit = (e) => {
+    e.preventDefault()
+    const name = $("#project-name").value.trim(),
+      notes = $("#start-question").value.trim(),
+      id = $("#start-id").value.trim().toUpperCase()
+    if (!name || !notes || (id && !idPattern.test(id))) {
+      $("#setup-error").textContent = t(
+        "Enter a name and question. Leave the ID blank or use a PDB or UniProt identifier.",
+        "请填写名称和问题。编号可留空，或填写 PDB 或 UniProt 编号。",
+      )
+      return
+    }
+    target = {
+      name,
+      notes,
+      objective: $("#start-goal").value,
+      checks: Array(5).fill(false),
+      pdb: id.length === 4 ? id : null,
+      uniprot: id.length > 4 ? id : null,
+    }
+    report = null
+    model = null
+    modal.close()
+    navigate("home")
+  }
+}
+function identify() {
+  show(
+    t("Add an identifier", "添加靶点编号"),
+    `<form id="identifier-form" class="brief-form">
+ <label class="form-label">${t("PDB or UniProt ID", "PDB 或 UniProt 编号")}<input id="manual-id" required maxlength="10" autocomplete="off"></label>
+ <p class="sub">${t("Confirm the identifier against your source. It is used for matching only.", "请与原始记录核对编号。它只用于关联报告。")}</p>
+ <div class="warn" id="id-error" role="alert"></div><button class="primary">${t("Save identifier", "保存编号")}</button></form>`,
+  )
+  $("#identifier-form").onsubmit = (e) => {
+    e.preventDefault()
+    const id = $("#manual-id").value.trim().toUpperCase()
+    if (!idPattern.test(id) || (model?.code && id.length === 4 && id !== model.code.toUpperCase())) {
+      $("#id-error").textContent = t(
+        "Check the identifier and any PDB header in the source.",
+        "请核对编号和文件的 PDB 头部信息。",
+      )
+      return
+    }
+    target[id.length === 4 ? "pdb" : "uniprot"] = id
+    target.checks[0] = false
+    modal.close()
+    navigate("home")
+  }
+}
+function projectFromRun() {
+  if (!report || target) return
+  target = {
+    name: report.uniprot || report.pdb || t("Imported run", "导入记录"),
+    pdb: report.pdb?.toUpperCase() || null,
+    uniprot: report.uniprot,
+    notes: "",
+    checks: Array(5).fill(false),
+    objective: "review",
+    provenance: reportSource,
+  }
+  if (report === demo) {
+    target.name = t("ABL1 example", "ABL1 示例")
+    target.notes = t("Was the archived score improvement reproduced?", "归档中的评分改善是否能重复？")
+    target.criteria = t(
+      "Both runs must pass the recorded computational threshold.",
+      "两轮计算都要通过报告中的计算阈值。",
+    )
+    target.sources = t("Bundled ABL1 demonstration", "内置 ABL1 示例")
+  }
+  navigate("home")
+}
+function detach() {
+  if (!report || !target) return
+  report = null
+  demo = null
+  reportSource = {}
+  target.provenance = {}
+  target.examples = false
+  target.rights = false
+  navigate("home")
+}
+function saveProject() {
+  if (!target) return download(report, "ligopt-report.json")
+  const current = currentProject()
+  if (report || tab === "review") download(current, "ligopt-project.json")
+  else download(current.brief, "ligopt-brief.json")
+}
+function importRun() {
+  const linking = !!target
+  if (linking && report) return
+  const title = linking
+    ? t("Link a completed run", "关联已有报告")
+    : t("Open a project or run", "打开项目或报告")
+  show(
+    title,
+    `<p>${linking ? t("Choose one or more run reports. The browser checks shared PDB and UniProt IDs. When several match, you choose the run.", "可选择一份或多份运行报告，浏览器按 PDB 和 UniProt 编号匹配。多份匹配时由你选择。") : t("Reopen a saved project, a brief or a LigOpt run report. Files are read in this browser only.", "可恢复已保存的项目、项目需求或 LigOpt 运行报告。文件仅在浏览器中读取。")}</p>
+ <label class="file">${icon("file-json", 22)}${t("Choose JSON file", "选择 JSON 文件")}<input id="json" type="file" ${linking ? "multiple" : ""} accept=".json,application/json"></label>
+ <p class="warn" id="import-error" role="alert"></p><div id="matches"></div>
+ <details><summary>${t("Local archive review", "本地归档审查")}</summary>
+ <p class="sub">${t("With the companion LigOpt CLI, pair a saved brief with a completed archive and its original split file. Omit --assays if unavailable.", "在本地 LigOpt 命令行关联项目需求、完成的归档和原始数据划分。没有划分表时可省略 --assays。")}</p>
+ <pre>ligopt review-project ligopt-brief.json --run RUN_DIR --assays split.csv --output project.json</pre>
+ <p class="sub">${t("For a standalone run report", "单独导出报告")}</p><pre>ligopt export-report RUN_DIR --output report.json</pre>
+ <a href="./assets/example.json" download="ligopt-example.json">${icon("download", 16)} ${t("Download sample report", "下载报告样例")}</a></details>`,
+  )
+  $("#json").onchange = async (e) => {
+    const input = e.target,
+      files = Array.from(input.files)
+    if (!files.length) return
+    input.value = ""
+    input.disabled = true
+    $("#import-error").textContent = ""
+    $("#matches").replaceChildren()
+    const active = () => modal.open && input.isConnected
+    try {
+      if (files.some((f) => f.size > 2000000)) throw Error("size")
+      if (files.length > 25 || files.reduce((n, f) => n + f.size, 0) > 16000000) throw Error("batch")
+      const records = await Promise.all(
+        files.map(async (file) => ({ file, raw: JSON.parse(await file.text()) })),
+      )
+      if (!active()) return
+      const { file, raw } = records[0]
+      if (linking) {
+        const options = matchingReports(target, records)
+        const results = await Promise.all(
+          options.map(async ({ parsed, file }) => ({
+            parsed,
+            name: file.name,
+            digest: await fingerprint(file),
+          })),
+        )
+        if (!active()) return
+        const choose = (record) => {
+          if (!active()) return
+          report = record.parsed
+          reportSource = { report: record.digest }
+          target.provenance = reportSource
+          modal.close()
+          navigate("review")
+        }
+        if (results.length === 1) {
+          choose(results[0])
+          if (files.length > 1) toast(t("Linked the only matching report.", "已关联唯一匹配的报告。"))
+          return
+        }
+        input.disabled = false
+        const list = $("#matches")
+        list.innerHTML =
+          `<p>${t("Multiple reports match. Select the intended run.", "多份报告匹配，请选择要审查的运行。")}</p>` +
+          results
+            .map(
+              ({ name, parsed: r, digest }) =>
+                `<button type="button" class="match-option"><strong>${esc(name)}</strong><small>${esc([r.pdb, r.uniprot, r.method].filter(Boolean).join(" · "))} · ${t("Seed", "种子")} ${r.seed} · ${digest.slice(0, 12)}</small></button>`,
+            )
+            .join("")
+        list
+          .querySelectorAll("button")
+          .forEach((button, i) => (button.onclick = () => choose(results[i])))
+        list.querySelector("button").focus()
+      } else if (raw?.format === "ligopt-review-1") {
+        const parsed = readReport(raw)
+        const digest = await fingerprint(file)
+        if (active()) setReport(parsed, null, { report: digest })
+      } else {
+        const project = readProject(raw)
+        target = restoreTarget(project.brief, project.provenance)
+        report = project.report
+        reportSource = project.provenance
+        model = null
+        demo = null
+        modal.close()
+        navigate(raw.format === "ligopt-project-1" ? "review" : "home")
+      }
+    } catch (error) {
+      if (modal.open && input.isConnected) {
+        input.disabled = false
+        const messages = {
+          mismatch: t(
+            "Conflicting target IDs. Your project is unchanged.",
+            "靶点编号冲突，当前项目未变更。",
+          ),
+          no_match: t(
+            "No shared PDB or UniProt ID. Add a matching identifier before linking.",
+            "双方没有共同的 PDB 或 UniProt 编号。请先核对并补充编号。",
+          ),
+          need_report: t(
+            "Link a run report here. Open a saved project from the home page.",
+            "这里只能关联运行报告。请从首页打开已保存的项目。",
+          ),
+          batch: t(
+            "Select at most 25 files totalling up to 16 MB.",
+            "最多同时选择 25 个文件，总计不超过 16 MB。",
+          ),
+          size: t("Choose a file up to 2 MB.", "文件大小上限为 2 MB。"),
+        }
+        $("#import-error").textContent =
+          messages[error.message] ||
+          t(
+            "Invalid file. Choose a valid LigOpt project, brief or run report.",
+            "文件无效。请使用有效的 LigOpt 项目、需求或运行报告。",
+          )
+      }
+    }
+  }
 }
 
 function noReport() {
@@ -574,7 +825,7 @@ function noReport() {
   ${picture(5)}
   <div><h1>${t("Data audit", "数据审查")}</h1>
    <p>${t("Open a LigOpt report to check the dataset split and review overlap between training, validation and test records.", "打开 LigOpt 报告，查看数据划分及训练、验证、测试记录之间的重复情况。")}</p>
-   <div class="actions">${button("import", "upload", t("Import run", "导入报告"), "primary")}
+   <div class="actions">${button("import", "upload", target ? t("Link report", "关联报告") : t("Open file", "打开文件"), "primary")}
    ${!target ? button("demo", "play", t("Try the ABL1 example", "查看 ABL1 示例"), "bare") : button("home", "clipboard-check", t("Project intake", "受理清单"), "bare")}</div>
   </div></section>`
 }
@@ -588,17 +839,19 @@ function render() {
   const landing = blank() && tab === "home"
   document.body.classList.toggle("landing", landing)
   const content =
-    tab === "tools"
-      ? trace()
-      : tab === "data"
-        ? report
-          ? audit()
-          : noReport()
-        : target
-          ? intake()
-          : report
-            ? overview()
-            : entry()
+    tab === "review"
+      ? views.review(currentProject())
+      : tab === "tools"
+        ? trace()
+        : tab === "data"
+          ? report
+            ? audit()
+            : noReport()
+          : target
+            ? intake()
+            : report
+              ? overview()
+              : entry()
   app.innerHTML = (blank() ? "" : heading()) + content
   if (landing) bindEntry()
   if (tab === "home") mountViewer()
@@ -613,17 +866,7 @@ function render() {
       fillTrace()
     }
   }
-  if (target && tab === "home") {
-    count()
-    $("#notes").oninput = (e) => (target.notes = e.target.value)
-    document.querySelectorAll("[data-check]").forEach(
-      (input) =>
-        (input.onchange = () => {
-          target.checks[+input.dataset.check] = input.checked
-          count()
-        }),
-    )
-  }
+  if (target && tab === "home") bindProject()
 }
 function cancelPending() {
   request?.abort()
@@ -635,7 +878,8 @@ function navigate(dest) {
   render()
   window.scrollTo(0, 0)
 }
-function setReport(r, reference = null) {
+function setReport(r, reference = null, source = {}) {
+  reportSource = source
   report = r
   target = null
   model = reference
@@ -681,6 +925,7 @@ async function openExample() {
   }
 }
 function resetWorkspace() {
+  reportSource = {}
   draftID = ""
   report = null
   target = null
@@ -692,13 +937,23 @@ function resetWorkspace() {
   modal.close()
   navigate("home")
 }
-const unsavedBrief = () => target && (target.notes || target.checks.some(Boolean))
+const unsavedBrief = () =>
+  target &&
+  (report ||
+    target.notes ||
+    target.criteria ||
+    target.constraints ||
+    target.sources ||
+    target.decision ||
+    target.examples ||
+    target.rights ||
+    target.checks.some(Boolean))
 function newTarget() {
   if (unsavedBrief()) {
     show(
-      t("Start a new target?", "开始新的靶点项目？"),
+      t("Start a new project?", "开始新的项目？"),
       `<p>${t("Starting over clears this brief. Download a copy to keep your notes.", "开始新项目会清空当前需求。可先下载副本保留备注。")}</p>
-    <div class="actions">${button("export", "download", t("Export brief", "导出需求"))}${button("start", "plus", t("New target", "新靶点"), "primary")}</div>`,
+    <div class="actions">${button("export", "download", t("Save a copy", "保存副本"))}${button("start", "plus", t("New project", "新项目"), "primary")}</div>`,
     )
     return
   }
@@ -740,16 +995,17 @@ async function lookupProtein(accession) {
           label: [ref.id, props.Method, props.Resolution].filter((v) => v && v !== "-").join("  ·  "),
         }
       })
-    report = null
+    const current = target
     target = {
       name: record.genes?.[0]?.geneName?.value || accession,
-      protein,
-      organism: record.organism.scientificName,
       uniprot: accession,
       pdb: null,
-      options,
       notes: "",
       checks: Array(5).fill(false),
+      ...current,
+      protein,
+      organism: record.organism.scientificName,
+      options,
     }
     model = null
     style = "ribbon"
@@ -814,25 +1070,54 @@ async function loadStructure(code, file = null, attach = false, linked = null) {
   if (problem) problem.textContent = t("Reading structure…", "正在读取结构…")
   try {
     if (file && file.size > 10000000) throw Error()
+    const hash = file ? await fingerprint(file) : null
+    if (request !== controller) return
+    if (attach && file && target?.structure_sha256 !== hash) {
+      problem.textContent = t(
+        "This file differs from the original local structure.",
+        "此文件与原始本地结构不一致。",
+      )
+      return
+    }
     const loaded = parsePDB(
       file ? await file.text() : await fetchPDB(code, controller.signal),
       false,
-      linked?.chains.length ? linked.chains : null,
+      linked?.chains.length
+        ? linked.chains
+        : attach && target?.chain
+          ? [target.chain === "–" ? " " : target.chain]
+          : null,
     )
     if (request !== controller) return
     if (code && code !== loaded.code.toUpperCase()) throw Error()
+    if (linked && report) {
+      try {
+        matchIdentity({ ...target, pdb: code }, report)
+      } catch {
+        problem.textContent = t(
+          "That PDB ID conflicts with the linked report.",
+          "所选 PDB 编号与关联报告冲突。",
+        )
+        return
+      }
+    }
     model = loaded
     style = "ribbon"
     ligand = true
     if (linked) {
+      target.chain = loaded.chain
       target.pdb = code
     } else if (!attach) {
       report = null
       target = {
         pdb: code,
+        structure_sha256: hash,
         name: code
           ? "PDB " + code
-          : file.name.replace(/\.(pdb|ent)$/i, "").slice(0, 80) || t("Local structure", "本地结构"),
+          : file.name
+              .replace(/\.(pdb|ent)$/i, "")
+              .trim()
+              .slice(0, 80) || t("Local structure", "本地结构"),
         notes: "",
         checks: Array(5).fill(false),
       }
@@ -851,35 +1136,6 @@ async function loadStructure(code, file = null, attach = false, linked = null) {
     clearTimeout(timeout)
   }
 }
-function importRun() {
-  show(
-    t("Import a run", "导入运行记录"),
-    `<p>${t("Choose a LigOpt review JSON. The viewer reads it locally and discards it on refresh.", "选择 LigOpt 审查报告 JSON。文件只在本地读取，刷新即清除。")}</p>
- ${unsavedBrief() ? `<p class="warn">${t("Importing replaces your current brief. Save a copy to keep your notes.", "导入报告会替换当前项目。请先导出需求以保留备注。")}</p>${button("export", "download", t("Export brief", "导出需求"))}` : ""}
- <label class="file">${icon("file-json", 22)}${t("Choose report", "选择报告")}<input id="json" type="file" accept=".json,application/json"></label>
- <p class="sub">${t("Generate a compatible report from a completed local run.", "对已完成的本地运行执行以下命令生成报告。")}</p>
- <pre>ligopt export-report RUN_DIR --output report.json</pre>
- <p>${t("Add the original split CSV with", "如要审查数据划分，请在命令中添加")} <code>--assays split.csv</code>${t(" to check dataset separation.", "。")}</p>
- <a href="./assets/example.json" download="ligopt-example.json">${icon("download", 16)} ${t("Download sample report", "下载报告样例")}</a>
- <p class="warn" id="import-error" role="alert"></p>`,
-  )
-  $("#json").onchange = async (e) => {
-    const file = e.target.files[0]
-    if (!file) return
-    try {
-      if (file.size > 2000000) throw Error()
-      const data = readReport(JSON.parse(await file.text()))
-      if (modal.open && e.target.isConnected) setReport(data)
-    } catch {
-      if (modal.open && e.target.isConnected)
-        $("#import-error").textContent = t(
-          "Expected a valid ligopt-review-1 JSON file under 2 MB.",
-          "请使用不超过 2 MB 的有效 ligopt-review-1 JSON。",
-        )
-    }
-  }
-}
-
 function showScores() {
   const { search, review, baseline, selected, threshold } = report
   show(
@@ -912,7 +1168,8 @@ function showAI() {
 function help() {
   show(
     t("Using LigOpt", "使用 LigOpt"),
-    `<h3>${t("Start with your protein", "从自己的靶点开始")}</h3>
+    `<h3>${t("Start with a question or a protein", "从研究问题或靶点开始")}</h3>
+    <p>${t("Choose a review goal, state your question and decision criteria, then select Review project. Link a report to examine an existing run. Use Open file to restore a saved brief or project. Only the original local file can restore private coordinates.", "选择审查目标，填写问题和判断标准，点击“审查项目”。可关联已有报告，也可在首页用“打开文件”恢复项目或需求。需重新打开原始本地文件以恢复本地坐标。")}</p>
     <p>${t("Enter a four-character PDB ID to open a public structure, or a UniProt accession to see the protein record and choose a linked structure. Lookups send the identifier to RCSB PDB or UniProt.", "输入四位 PDB 编号可查看公开结构，输入 UniProt 主编号可查看蛋白记录并选择关联结构。查询时会向相应的公开数据库发送编号。")}</p>
     <p>${t("You can also drop a local .pdb or .ent file up to 10 MB. Files and notes stay in this tab. Drag to rotate the structure and scroll to zoom. Export the brief before leaving.", "也可以拖入不超过 10 MB 的本地 .pdb 或 .ent 文件。文件和备注仅在本页处理。拖动可旋转结构，滚轮可缩放。离开前请导出项目需求。")}</p>
     <h3>${t("Explore the tools", "浏览工具")}</h3>
@@ -953,6 +1210,14 @@ function series(btn) {
   toggle(btn, btn.getAttribute("aria-pressed") !== "true")
 }
 const actions = {
+  question: startQuestion,
+  review: () => navigate("review"),
+  print: () => window.print(),
+  fromRun: projectFromRun,
+  detach,
+  identify,
+  restore: () => (target.pdb ? loadStructure(target.pdb, null, true) : lookupProtein(target.uniprot)),
+
   demo: openExample,
   start: resetWorkspace,
   inspect: (btn) => showTool(btn.dataset.key, btn.dataset.order),
@@ -976,6 +1241,7 @@ const actions = {
   },
   "change-pdb": () => {
     target.pdb = null
+    target.chain = null
     target.checks.fill(false)
     model = null
     navigate("home")
@@ -993,25 +1259,7 @@ const actions = {
     render()
   },
   close: () => modal.close(),
-  export: () => {
-    if (target)
-      download(
-        {
-          format: "ligopt-intake-1",
-          target: target.name,
-          pdb: target.pdb,
-          chain: model?.chain || null,
-          uniprot: target.uniprot || null,
-          protein: target.protein || null,
-          organism: target.organism || null,
-          question: target.notes,
-          confirmations: checks().map((topic, i) => ({ topic, confirmed: target.checks[i] })),
-          computation_started: false,
-        },
-        "ligopt-brief.json",
-      )
-    else download(report, "ligopt-report.json")
-  },
+  export: saveProject,
   home: () => openTab("home"),
   tools: () => openTab("tools"),
   data: () => openTab("data"),

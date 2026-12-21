@@ -2,7 +2,22 @@
 
 [Open the interactive workspace](https://yyifan-onyen.github.io/ligopt-studio/)
 
-Explore a protein, review a completed LigOpt run and check how its assay data was split. The interface supports English and Simplified Chinese.
+Start with a scientist's question or a protein record. LigOpt Studio keeps the question, evidence and review together in an editable local project. The interface supports English and Simplified Chinese.
+
+## Review a project
+
+1. Choose **Start with a question**, or load a reference. Enter the question and the evidence required for a decision. Add constraints, references and expert comments.
+2. Choose a review goal. **Scope a new project** identifies missing information. **Check a completed run** compares archived search and repeat outcomes. **Assess data for fine-tuning** checks split coverage, overlap and self-reported permissions, examples and expert review. **Check experimental evidence** flags the need for external measurements.
+3. **Link report** accepts one or more completed report files. At least one PDB or UniProt identifier must be shared. All shared identifiers must agree. Choose the run if several match. Check construct, chain and scientific relevance separately.
+4. **Review project** displays findings by stage. Print or save a PDF, then use **Save project** to keep an editable JSON copy. **Open file** accepts a project, an earlier intake brief or a standalone run report. Local structures are reopened separately and checked against the saved file fingerprint.
+
+Project review uses explicit rules. It does not interpret free text, run a new design job, validate experimental activity or train a model. Digests help compare source files. Imported reports and attestations still require independent verification.
+
+With the companion LigOpt CLI, **Save brief** provides input for a local archive review. Supply an explicit completed run, or use `--library` to find one unambiguous target match among its immediate subdirectories. Omit `--assays` when the original split file is unavailable.
+
+```sh
+ligopt review-project ligopt-brief.json --run RUN_DIR --assays split.csv --output project.json
+```
 
 ## What you can do
 
@@ -10,7 +25,7 @@ Explore a protein, review a completed LigOpt run and check how its assay data wa
 - **Try an example** opens the archived ABL1 run and its [1IEP](https://www.rcsb.org/structure/1IEP) crystal reference. Toggle a series to isolate it. Select the verdict to inspect both baselines and seeds. Typing `1IEP` yourself opens a fresh project without loading the example scores.
 - **Tool library** groups 17 illustrations by workflow stage. Select a stage heading on the home page to open that group. Hover or use keyboard focus for names. Select a picture for details. Search by English name, Chinese name or tool identifier.
 - **Data audit** shows counts and cross-split overlaps for the bound target when the original assay file was checked.
-- **Import run** reads a `ligopt-review-1` JSON file produced by the companion LigOpt CLI. [A sample report](assets/example.json) documents the format. The CLI and research archives are maintained separately.
+- **Open file** reads `ligopt-intake-1`, `ligopt-project-1` and `ligopt-review-1` JSON files. [A sample report](assets/example.json) documents the last format. The CLI and research archives are maintained separately.
 
 The demonstration replays recorded decisions. Its repeat run used the same scoring engine with a different seed. Computational results alone cannot establish experimental activity. No new models are trained on the site.
 
@@ -28,7 +43,7 @@ Each tool appears once under its primary use. A lookup can support decisions acr
 
 ## Privacy and publication
 
-The browser keeps imported files and notes in memory. Export before switching projects or refreshing. Public lookup sends the entered identifier to UniProt or RCSB PDB. The local file picker does not send a file to that service.
+The browser keeps imported files and notes in memory. Export before switching projects or refreshing. Project files include your notes and any linked report. Review them for sensitive content before sharing. Public lookup sends the entered identifier to UniProt or RCSB PDB. Opening a local file does not send the file to that service.
 
 The checked-in demo includes AI commentary edited for clarity and verified against the recorded scores. Repository maintainers can run **Deploy LigOpt** from the Actions tab on `main` with the AI refresh option enabled. One server-side request sends aggregate numbers to OpenAI and publishes the updated commentary as a Pages artifact. Ordinary pushes deploy the checked-in version. The repository secret `OPENAI_API_KEY` is available only to the generation step. Visitors cannot trigger a paid call through the site.
 

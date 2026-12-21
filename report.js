@@ -26,7 +26,7 @@ export function readReport(raw) {
   } = raw
   defined(format === "ligopt-review-1" && raw.experimentally_validated === false)
   defined(pdb === null || id(pdb, /^[A-Za-z0-9]{4}$/))
-  defined(uniprot === null || id(uniprot, /^[A-Z0-9]{6,10}$/))
+  defined(uniprot === null || id(uniprot, /^[A-Z0-9]{6}([A-Z0-9]{4})?$/))
   defined(id(method, /^[a-z_]{1,32}$/) && id(scoring, /^[a-z0-9_]{1,16}$/))
   defined([baseline, selected].every((v) => id(v, /^c\d{1,12}$/)))
   defined([steps, dockings].every(count) && Number.isSafeInteger(seed) && score(threshold))
@@ -52,6 +52,7 @@ export function readReport(raw) {
   defined(Array.isArray(raw.calls) && raw.calls.length <= 5000)
   const calls = raw.calls.map(({ tool, error }) => {
     defined(validTool(tool) && typeof error === "boolean")
+    defined(error || available.includes(tool))
     return { tool, error }
   })
   const pickCounts = (data, keys) =>
@@ -63,6 +64,10 @@ export function readReport(raw) {
     )
   const evidence = pickCounts(raw.evidence, ["train", "hits", "ligands", "groups"])
   defined(evidence.ligands <= evidence.hits && evidence.groups <= evidence.hits)
+  if (evidence.hits) {
+    defined(evidence.train > 0 && evidence.ligands > 0 && evidence.groups > 0)
+    defined(calls.some((c) => c.tool === "search_assay_evidence" && !c.error))
+  }
   if (raw.dataset !== null) {
     const d = raw.dataset
     dataset = {
@@ -74,9 +79,15 @@ export function readReport(raw) {
     defined(
       dataset.counts.train === evidence.train &&
         n > 0 &&
+        dataset.groups > 0 &&
         dataset.groups <= n &&
+        dataset.molecules > 0 &&
         dataset.molecules <= n &&
-        dataset.scaffolds <= dataset.molecules,
+        dataset.scaffolds > 0 &&
+        dataset.scaffolds <= dataset.molecules &&
+        dataset.overlaps.scaffolds <= dataset.scaffolds &&
+        dataset.overlaps.molecules <= dataset.molecules &&
+        dataset.overlaps.compounds <= n,
     )
   }
   let insights

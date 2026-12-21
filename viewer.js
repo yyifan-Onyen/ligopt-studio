@@ -16,7 +16,7 @@ const rotate = (vec, axis, r) =>
     scale(axis, dot(vec, axis) * (1 - Math.cos(r))),
   )
 
-export function parsePDB(text, showSTI = false) {
+export function parsePDB(text, showSTI = false, allowedChains = null) {
   const helices = [],
     sheets = [],
     chains = new Map(),
@@ -55,7 +55,9 @@ export function parsePDB(text, showSTI = false) {
     if (!chains.has(chain)) chains.set(chain, [])
     chains.get(chain).push({ point: xyz, id: +line.slice(22, 26) })
   }
-  const entry = [...chains].sort((a, b) => b[1].length - a[1].length)[0]
+  const entry = [...chains]
+    .filter(([chain]) => !allowedChains || allowedChains.includes(chain))
+    .sort((a, b) => b[1].length - a[1].length)[0]
   if (!entry || entry[1].length < 4 || entry[1].length > 3500 || helices.length + sheets.length > 5000)
     throw Error("structure")
   const [chain, residues] = entry

@@ -123,12 +123,12 @@
   "insights": {
     "model": "gpt-4.1-mini",
     "sections": {
-      "result_en": "The submission passed the search phase with a positive delta of 2.169 but failed the repeat phase showing a negative delta of -3.945. A single run is insufficient since results vary between runs and no experimental validation is provided.",
-      "result_zh": "提交在搜索阶段通过，正增量为2.169，但重复阶段未通过，负增量为-3.945。单次运行不足以验证结果，且无实验验证。",
-      "evidence_en": "The assay data includes 83 training points with 3 hits from 1 ligand across 3 groups. The tools covered 14 calls using 12 distinct tools out of 17 enabled, indicating broad computational coverage.",
-      "evidence_zh": "测定数据包含83个训练点，3个命中来自1个配体，分布在3个组。工具调用14次，使用12种不同工具，覆盖广泛。",
-      "training_en": "Training data are well separated from validation and test sets with zero molecule, compound, or scaffold overlap. Reviewed example decisions and data rights details are needed for further assessment.",
-      "training_zh": "训练数据与验证和测试集分开，分子、化合物和骨架均无重叠。需审查决策示例和数据权利以进行进一步评估。"
+      "result_en": "The submitted candidate cleared the search threshold with a gain of +2.169 kcal/mol. The gain reversed to −3.945 kcal/mol in the repeat run, so the improvement did not hold up. The candidate has no experimental validation.",
+      "result_zh": "提交候选在搜索时改善了 +2.169 kcal/mol，达到预设阈值。换种子复核后，改善值变为 −3.945 kcal/mol，首次改善未能复现。该候选尚无实验验证。",
+      "evidence_en": "The run made 14 calls to 12 of the 17 enabled tools. All three retrieved measurements concern one ligand across three assay groups, so they give limited evidence about other molecules.",
+      "evidence_zh": "本次运行从 17 种可用工具中调用了 12 种，共 14 次。检索到的 3 条测量来自 3 个测定分组，都指向同一个配体，对其他分子的支持有限。",
+      "training_en": "The 83 training records share no compound IDs, molecules or scaffolds with the held-out sets. Fine-tuning a tool-use model still requires a review of decision examples and permission to use the data.",
+      "training_zh": "83 条训练记录与留出集之间未发现重复的化合物编号、分子或骨架。用于工具调用微调前，仍需审核决策样本并核对数据使用权限。"
     }
   }
 }

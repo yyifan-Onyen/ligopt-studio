@@ -7,7 +7,7 @@ Explore a protein, review a completed LigOpt run and check how its assay data wa
 ## What you can do
 
 - **Workspace** shows the [1IEP](https://www.rcsb.org/structure/1IEP) crystal reference and compares a recorded ABL1 search with a second calculation. Toggle a series to isolate it. Select the verdict to inspect both baselines and seeds.
-- **New target** opens a four-character PDB identifier or a local PDB text file. The viewer displays a Cα cartoon of the longest protein chain in the first model. Complete the self-reported checklist and download the project brief. A structure alone does not start a design job.
+- **New target** accepts a UniProt accession, a four-character PDB identifier or a local PDB text file. A UniProt lookup shows the species and linked structures. When a chain mapping is available, the viewer restricts its selection to the mapped chains. The viewer displays a Cα cartoon of the longest protein chain in the first model. Complete the self-reported checklist and download the project brief. A structure alone does not start a design job.
 - **Tool trace** separates the enabled tool set from recorded calls and lets you filter by workflow stage.
 - **Data audit** shows counts and cross-split overlaps for the bound target when the original assay file was checked.
 - **Import run** reads a `ligopt-review-1` JSON file produced by the companion LigOpt CLI. [A sample report](assets/example.json) documents the format. The CLI and research archives are maintained separately.
@@ -16,9 +16,9 @@ The demonstration replays recorded decisions. Its repeat run used the same scori
 
 ## Privacy and publication
 
-The browser keeps imported files and notes in memory. Export before switching projects or refreshing. Public identifier lookup requests a PDB file from RCSB. The local file picker does not send a file to that service.
+The browser keeps imported files and notes in memory. Export before switching projects or refreshing. Public lookup sends the entered identifier to UniProt or RCSB PDB. The local file picker does not send a file to that service.
 
-The public AI review is saved with the demo. Repository maintainers can run **Deploy LigOpt** from the Actions tab on `main` with the AI refresh option enabled. One server-side request sends aggregate numbers to OpenAI and publishes the updated commentary as a Pages artifact. Ordinary pushes deploy the checked-in version. The repository secret `OPENAI_API_KEY` is available only to the generation step. Visitors cannot trigger a paid call through the site.
+The checked-in demo includes AI commentary edited for clarity and verified against the recorded scores. Repository maintainers can run **Deploy LigOpt** from the Actions tab on `main` with the AI refresh option enabled. One server-side request sends aggregate numbers to OpenAI and publishes the updated commentary as a Pages artifact. Ordinary pushes deploy the checked-in version. The repository secret `OPENAI_API_KEY` is available only to the generation step. Visitors cannot trigger a paid call through the site.
 
 To add commentary to a separate report locally, use Node 22 or newer, a securely configured environment variable, and a new output filename. This optional command sends the numeric summary to OpenAI. The output remains local.
 

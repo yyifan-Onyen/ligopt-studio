@@ -1399,3 +1399,28 @@ td:first-child {
     min-height: 30px;
   }
 }
+.protein .line {
+  gap: 12px;
+  flex-wrap: wrap;
+}
+.protein .select {
+  min-width: 0;
+  max-width: 100%;
+}
+.protein select {
+  min-height: 38px;
+  max-width: 100%;
+}
+.protein h3,
+.protein dd {
+  overflow-wrap: anywhere;
+}
+@media (max-width: 600px) {
+  .viewer-bottom:has([data-act="change-pdb"]) {
+    gap: 9px;
+    font-size: 0.78rem;
+  }
+  .viewer-bottom [data-act="change-pdb"] .icon {
+    display: none;
+  }
+}

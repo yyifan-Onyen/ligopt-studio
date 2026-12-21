@@ -47,3 +47,9 @@ test("Read the reference chain, annotated helices and strands, and the deposited
   assert.equal(parsePDB(file).atoms.length, 0)
   assert.throws(() => parsePDB("INVALID"))
 })
+
+test("Respect mapped chains instead of silently displaying a different protein", () => {
+  const file = readFileSync("assets/1iep.pdb", "utf8")
+  assert.equal(parsePDB(file, false, ["A", "B"]).chain, "A")
+  assert.throws(() => parsePDB(file, false, ["B"]))
+})

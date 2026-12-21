@@ -86,11 +86,11 @@ function heading() {
       ? t("ABL1 kinase", "ABL1 激酶")
       : report.uniprot || report.pdb || t("Imported run", "导入记录")
   const pdb = target ? target.pdb : report.pdb,
-    accession = target ? null : report.uniprot
+    accession = target ? target.uniprot : report.uniprot
   const meta = [
     pdb ? link("https://www.rcsb.org/structure/" + pdb, "PDB " + pdb) : "",
     accession ? link("https://www.uniprot.org/uniprotkb/" + accession, "UniProt " + accession) : "",
-    isDemo ? "<i>Mus musculus</i>" : "",
+    isDemo ? "<i>Mus musculus</i>" : target?.organism ? `<i>${esc(target.organism)}</i>` : "",
     model?.method
       ? model.method === "X-RAY DIFFRACTION"
         ? t("X-ray diffraction", "X 射线衍射")
@@ -108,6 +108,7 @@ function heading() {
 }
 function viewerPanel() {
   const title = t("Structure viewer", "结构查看器")
+  if (!model && target?.uniprot) return proteinPanel()
   if (!model)
     return `<section class="card placeholder">${icon("box", 40)}<h2>${title}</h2><p>${t("The imported report contains no coordinates.", "导入的报告不含结构坐标。")}</p>${report.pdb ? button("load-structure", "globe", t("Load from RCSB", "从 RCSB 载入") + " · " + report.pdb) : ""}</section>`
   return `<section class="card viewer" id="viewer">
@@ -118,7 +119,7 @@ function viewerPanel() {
  <div class="viewer-buttons">${ib("in", "plus", t("Zoom in", "放大"))}${ib("out", "minus", t("Zoom out", "缩小"))}${ib("reset", "rotate-ccw", t("Reset view", "重置视图"))}</div>
  <div class="viewer-bottom"><span class="chain"><span class="swatch"></span>${t("Chain", "链")} ${esc(model.chain)}</span>
  ${model.atoms.length ? button("ligand", "", `<span class="dot gold"></span>${t("Reference", "参照配体")} · STI`, "bare", `aria-pressed="${ligand}"`) : ""}
- <span class="hint">${icon("move-3d", 16)}${t("Drag to rotate", "拖动旋转")}</span></div>
+ ${target?.options ? button("change-pdb", "layers", t("Other entries", "其他结构"), "bare") : `<span class="hint">${icon("move-3d", 16)}${t("Drag to rotate", "拖动旋转")}</span>`}</div>
  </section>`
 }
 function mountViewer() {
@@ -446,23 +447,104 @@ function newTarget() {
   request = null
   show(
     t("New target", "新靶点"),
-    `<p>${t("Load a public structure or open a local PDB file to prepare a project brief.", "载入公开结构或打开本地 PDB 文件，整理项目需求。")}</p>
- <form id="pdb-form"><label for="pdb">${t("PDB identifier", "PDB 编号")}</label><div class="line">
- <input id="pdb" placeholder="1IEP" pattern="[a-zA-Z0-9]{4}" required maxlength="4" autocomplete="off">
- <button class="primary" type="submit">${icon("search")}${t("Load structure", "载入结构")}</button></div></form>
- <p class="sub">${t("Only the four-character ID is sent to RCSB PDB. The longest protein chain from the first model is shown.", "只向 RCSB PDB 发送四位编号，显示首个模型中最长的蛋白链。")}</p>
+    `<p>${t("Look up a public protein or open a local PDB file to prepare a project brief.", "查找公开蛋白记录或打开本地 PDB 文件，整理项目需求。")}</p>
+ <form id="pdb-form"><label for="pdb">${t("PDB or UniProt ID", "PDB 或 UniProt 编号")}</label><div class="line">
+ <input id="pdb" placeholder="1IEP / P00520" pattern="[a-zA-Z0-9]{4}|[a-zA-Z0-9]{6}|[a-zA-Z0-9]{10}" required maxlength="10" autocomplete="off">
+ <button class="primary" type="submit">${icon("search")}${t("Look up", "查询")}</button></div></form>
+ <p class="sub">${t("Public lookups send only the ID to RCSB PDB (4 characters) or UniProt (6 or 10 characters).", "公开查询只发送编号。四位编号发往 RCSB PDB，六位或十位编号发往 UniProt。")}</p>
  <label class="file">${icon("file-up", 22)}${t("Open local PDB", "打开本地 PDB")}<input id="local-pdb" type="file" accept=".pdb,.ent"></label>
  <p class="sub">${t("PDB text up to 10 MB · 4–3,500 Cα positions in the displayed chain. Local files stay in your browser.", "PDB 文本上限 10 MB，显示链含 4–3500 个 Cα 坐标。本地文件仅在浏览器中处理。")}</p><p class="warn" id="problem" role="alert"></p>`,
   )
   $("#pdb-form").onsubmit = (e) => {
     e.preventDefault()
-    loadStructure($("#pdb").value.toUpperCase())
+    const id = $("#pdb").value.toUpperCase()
+    if (id.length === 4) loadStructure(id)
+    else lookupProtein(id)
   }
   $("#local-pdb").onchange = (e) => {
     const file = e.target.files[0]
     if (file) loadStructure(null, file)
   }
 }
+async function lookupProtein(accession) {
+  request?.abort()
+  const controller = (request = new AbortController())
+  const timeout = setTimeout(() => controller.abort(), 15000)
+  const problem = $("#problem")
+  problem.textContent = t("Looking up UniProt…", "正在查询 UniProt…")
+  try {
+    if (!/^[A-Z0-9]{6}([A-Z0-9]{4})?$/.test(accession)) throw Error()
+    const url =
+      "https://rest.uniprot.org/uniprotkb/" +
+      accession +
+      ".json?fields=accession,protein_name,organism_name,gene_primary,xref_pdb"
+    const response = await fetch(url, { credentials: "omit", signal: controller.signal })
+    if (!response.ok) throw Error()
+    const record = await response.json()
+    if (request !== controller) return
+    if (record.primaryAccession !== accession || !record.organism?.scientificName) throw Error()
+    const protein =
+      record.proteinDescription?.recommendedName?.fullName?.value ||
+      record.proteinDescription?.submissionNames?.[0]?.fullName?.value ||
+      accession
+    const options = (record.uniProtKBCrossReferences || [])
+      .filter((ref) => ref.database === "PDB" && /^[A-Z0-9]{4}$/.test(ref.id))
+      .map((ref) => {
+        const props = Object.fromEntries((ref.properties || []).map((p) => [p.key, p.value]))
+        const chains = (props.Chains || "")
+          .split(",")
+          .flatMap((group) => group.split("=")[0].trim().split("/"))
+          .filter((c) => c.length === 1)
+        return {
+          code: ref.id,
+          chains,
+          label: [ref.id, props.Method, props.Resolution].filter((v) => v && v !== "-").join("  ·  "),
+        }
+      })
+    target = {
+      name: record.genes?.[0]?.geneName?.value || accession,
+      protein,
+      organism: record.organism.scientificName,
+      uniprot: accession,
+      pdb: null,
+      options,
+      notes: "",
+      checks: Array(5).fill(false),
+    }
+    model = null
+    style = "ribbon"
+    ligand = true
+    modal.close()
+    navigate("home")
+  } catch {
+    if (request === controller)
+      problem.textContent = t(
+        "No matching UniProt entry. Check the primary accession or try a PDB identifier.",
+        "未找到匹配的 UniProt 条目。请核对主编号或尝试 PDB 编号。",
+      )
+  } finally {
+    clearTimeout(timeout)
+  }
+}
+function proteinPanel() {
+  const options = target.options
+  return `<section class="card pad protein">
+ <h2>${icon("dna", 22)}${t("Protein record", "蛋白记录")}</h2>
+ <h3>${esc(target.protein)}</h3>
+ ${rows([
+   [t("Organism", "物种"), esc(target.organism)],
+   ["UniProt", esc(target.uniprot)],
+   [t("Linked PDB entries", "关联 PDB 记录"), options.length],
+ ])}
+ ${
+   options.length
+     ? `<p>${t("Choose a reference for visual inspection. The longest mapped chain in the first model is shown when chain information is available.", "请选择要查看的参照结构。有映射信息时显示首个模型中最长的匹配链。")}</p>
+ <div class="line"><label class="select"><select id="linked" aria-label="${t("Linked PDB entries", "关联 PDB 记录")}">${options.map((o) => `<option value="${o.code}">${esc(o.label)}</option>`).join("")}</select>${icon("chevron-down", 16)}</label>${button("linked", "box", t("View structure", "查看结构"), "primary")}</div><p class="warn" id="problem" role="status"></p>`
+     : `<p>${t("No linked four-character PDB entries were returned. You can still export the project brief.", "未返回关联的四位 PDB 编号。仍可整理并导出项目需求。")}</p>`
+ }
+ </section>`
+}
+
 async function fetchPDB(code, signal) {
   const res = await fetch("https://files.rcsb.org/download/" + code + ".pdb", {
     signal,
@@ -484,7 +566,7 @@ async function fetchPDB(code, signal) {
   }
   return new Blob(chunks).text()
 }
-async function loadStructure(code, file = null, attach = false) {
+async function loadStructure(code, file = null, attach = false, linked = null) {
   request?.abort()
   const controller = (request = new AbortController())
   const timeout = setTimeout(() => controller.abort(), 18000)
@@ -493,15 +575,21 @@ async function loadStructure(code, file = null, attach = false) {
   try {
     if (file && file.size > 10000000) throw Error()
     const loaded =
-      code === "1IEP"
+      code === "1IEP" && (!linked?.chains.length || linked.chains.includes("A"))
         ? demoModel
-        : parsePDB(file ? await file.text() : await fetchPDB(code, controller.signal))
+        : parsePDB(
+            file ? await file.text() : await fetchPDB(code, controller.signal),
+            false,
+            linked?.chains.length ? linked.chains : null,
+          )
     if (request !== controller) return
     if (code && code !== loaded.code.toUpperCase()) throw Error()
     model = loaded
     style = "ribbon"
     ligand = true
-    if (!attach) {
+    if (linked) {
+      target.pdb = code
+    } else if (!attach) {
       target = {
         pdb: code,
         name: code
@@ -585,10 +673,10 @@ function showAI() {
 function help() {
   show(
     t("Using LigOpt", "使用 LigOpt"),
-    `<h3>${t("Explore a recorded run", "查看一次运行")}</h3><p>${t("This demo replays an ABL1 tutorial run with archived actions. It shows a calculation, not a validated drug. The structure is the original crystal reference, separate from the submitted candidate.", "此演示回放 ABL1 教程中的归档操作，展示计算结果，尚无药物验证。结构图显示原始晶体参照，与提交候选分开。")}</p>
+    `<h3>${t("Explore a recorded run", "查看一次运行")}</h3><p>${t("This demo replays an ABL1 tutorial run with archived actions. The submission has no experimental validation. The structure is the original crystal reference, separate from the submitted candidate.", "此演示回放 ABL1 教程中的归档操作，展示计算结果，尚无药物验证。结构图显示原始晶体参照，与提交候选分开。")}</p>
  <p>${link("https://www.rcsb.org/structure/1IEP", "RCSB PDB · 1IEP")} · ${link("https://www.uniprot.org/uniprotkb/P00520", "UniProt · P00520")}</p>
  <h3>${t("Try a different protein", "查看其他蛋白")}</h3>
- <p>${t("New target opens a public or local PDB structure and a project checklist. Drag to rotate, scroll to zoom and select the ligand label to toggle it in the demo.", "使用“新靶点”查看公开或本地 PDB，整理项目清单。拖动旋转，滚轮缩放，单击演示的配体标签可隐藏或显示配体。")}</p>
+ <p>${t("New target accepts UniProt identifiers, public PDB entries and local PDB files. Drag to rotate, scroll to zoom and select the ligand label to toggle it in the demo.", "使用“新靶点”查询 UniProt 编号、查看公开或本地 PDB 并整理项目清单。拖动旋转，滚轮缩放，单击演示的配体标签可隐藏或显示配体。")}</p>
  <h3>${t("Review your run", "查看自己的记录")}</h3>
  <p>${t("Import a report exported from the local workflow. Docking and training stay offline. Public AI commentary is generated ahead of time from summary statistics.", "导入本地工作流导出的报告。网页不执行对接或训练。公开的 AI 解读由汇总统计预先生成。")}</p>`,
   )
@@ -629,6 +717,16 @@ function series(btn) {
 const actions = {
   demo: () => setReport(demo),
   new: newTarget,
+  linked: () => {
+    const entry = target.options.find((o) => o.code === $("#linked").value)
+    if (entry) loadStructure(entry.code, null, false, entry)
+  },
+  "change-pdb": () => {
+    target.pdb = null
+    target.checks.fill(false)
+    model = null
+    navigate("home")
+  },
   import: importRun,
   help,
   ai: showAI,
@@ -648,7 +746,10 @@ const actions = {
           format: "ligopt-intake-1",
           target: target.name,
           pdb: target.pdb,
-          chain: model.chain,
+          chain: model?.chain || null,
+          uniprot: target.uniprot || null,
+          protein: target.protein || null,
+          organism: target.organism || null,
           question: target.notes,
           confirmations: checks().map((topic, i) => ({ topic, confirmed: target.checks[i] })),
           computation_started: false,

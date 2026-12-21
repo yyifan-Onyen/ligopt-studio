@@ -1,0 +1,186 @@
+// Images are cells in a 6 by 3 sprite. The last atom is reserved for unknown report tools.
+export const catalog = [
+  [
+    "inspect_ligand",
+    0,
+    0,
+    "Ligand inspection",
+    "配体检查",
+    "Inspect the recorded identity and properties of a candidate molecule.",
+    "查看候选分子的身份和性质记录。",
+  ],
+  [
+    "read_pdb_entry",
+    1,
+    1,
+    "PDB structure",
+    "PDB 结构",
+    "Read the deposited structure record and its experimental metadata.",
+    "查看已收录的结构及相关实验信息。",
+  ],
+  [
+    "search_assay_evidence",
+    2,
+    1,
+    "Assay evidence",
+    "测定证据",
+    "Review measurements retrieved from the training split and their assay groups.",
+    "查看从训练集中检索到的测量记录和测定分组。",
+  ],
+  [
+    "read_uniref90_cluster",
+    3,
+    1,
+    "UniRef90 cluster",
+    "UniRef90 聚类",
+    "Read the archived protein cluster membership.",
+    "查看归档的蛋白聚类成员信息。",
+  ],
+  [
+    "read_uniprot_record",
+    4,
+    1,
+    "UniProt record",
+    "UniProt 条目",
+    "Check the protein name, organism and accession recorded for a target.",
+    "核对靶点的蛋白名称、物种和编号。",
+  ],
+  [
+    "evaluate_candidate",
+    5,
+    3,
+    "Candidate scoring",
+    "候选评分",
+    "Review which candidates received a computational evaluation.",
+    "查看哪些候选接受了计算评估。",
+  ],
+  [
+    "get_task_state",
+    6,
+    0,
+    "Task status",
+    "任务状态",
+    "Read the recorded task settings and remaining budget.",
+    "查看任务设置和剩余预算。",
+  ],
+  [
+    "inspect_contact_evidence",
+    7,
+    3,
+    "Contact inspection",
+    "接触检查",
+    "Review the geometric contact evidence recorded for a pose.",
+    "查看构象的几何接触记录。",
+  ],
+  [
+    "read_string_partners",
+    8,
+    1,
+    "STRING associations",
+    "STRING 关联",
+    "Review recorded protein associations and confidence values.",
+    "查看已有的蛋白关联及置信度记录。",
+  ],
+  [
+    "edit_ligand",
+    9,
+    2,
+    "Ligand edits",
+    "配体编辑",
+    "Identify when a batch of proposed edits entered the run.",
+    "查看每批编辑提案进入工作流的时间点。",
+  ],
+  [
+    "check_candidate_assay",
+    10,
+    3,
+    "Threshold check",
+    "阈值检查",
+    "Check whether a computational score met the recorded criterion. This check uses no experimental measurements.",
+    "核对计算评分是否达到预设标准。此检查不读取实验测量值。",
+  ],
+  [
+    "submit_candidate",
+    11,
+    4,
+    "Submission",
+    "提交记录",
+    "Locate the final selection in the recorded workflow.",
+    "查看工作流最终选择的提交记录。",
+  ],
+  [
+    "get_history",
+    12,
+    0,
+    "Run history",
+    "运行历史",
+    "Read earlier events for this run.",
+    "查看本次运行中较早的事件。",
+  ],
+  [
+    "inspect_pose_agreement",
+    13,
+    3,
+    "Pose comparison",
+    "构象比较",
+    "Check the recorded agreement between poses of the same molecule.",
+    "查看同一分子的不同构象之间的一致性。",
+  ],
+  [
+    "read_mmseqs_alignments",
+    14,
+    1,
+    "MMseqs2 alignments",
+    "MMseqs2 比对",
+    "Review the sequence alignment records available in a saved snapshot.",
+    "查看已有快照中的序列比对记录。",
+  ],
+  [
+    "read_alphafold_db",
+    15,
+    1,
+    "AlphaFold DB",
+    "AlphaFold 数据库",
+    "Check the predicted structure reference and confidence metadata.",
+    "查看预测结构的来源与置信度信息。",
+  ],
+  [
+    "review_failures",
+    16,
+    3,
+    "Failure review",
+    "失败复盘",
+    "Review errors and unsuccessful attempts recorded during the run.",
+    "查看运行中的错误和未成功的尝试。",
+  ],
+].map(([key, image, stage, en, zh, description, explanation]) => ({
+  key,
+  image,
+  stage,
+  en,
+  zh,
+  description,
+  explanation,
+}))
+
+export function toolInfo(key) {
+  return (
+    catalog.find((item) => item.key === key) ?? {
+      key,
+      image: 17,
+      stage: -1,
+      en: key,
+      zh: key,
+      description: "Additional tool in the imported report.",
+      explanation: "导入报告中的其他工具。",
+    }
+  )
+}
+
+export function matchesTool(key, query, stage) {
+  const item = toolInfo(key)
+  return (
+    (stage === "all" || String(item.stage) === stage) &&
+    [item.en, item.zh, key].some((name) => name.toLowerCase().includes(query.trim().toLowerCase()))
+  )
+}

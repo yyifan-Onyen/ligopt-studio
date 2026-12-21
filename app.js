@@ -1,5 +1,6 @@
 import { parsePDB, viewer } from "./viewer.js"
 import { readReport, difference } from "./report.js"
+import { catalog, toolInfo, matchesTool } from "./tools.js"
 
 const $ = (q) => document.querySelector(q)
 const app = $("#app"),
@@ -25,9 +26,8 @@ const value = (x) => x.toFixed(3).replace("-", "−")
 const delta = (x) => (x > 0 ? "+" : "") + value(x)
 const sum = (o) => Object.values(o).reduce((a, b) => a + b, 0)
 const tally = (arr) => new Set(arr).size
-let demo,
-  demoModel,
-  report,
+let demo = null,
+  report = null,
   model,
   viewerHandle,
   tab = "home",
@@ -57,27 +57,176 @@ function download(data, name) {
   setTimeout(() => URL.revokeObjectURL(url), 2000)
 }
 function show(title, body) {
+  if (request && $("#problem")) $("#problem").textContent = ""
+  cancelPending()
+  hideTip()
   modal.innerHTML = `<div class="head"><h2>${title}</h2>${ib("close", "x", t("Close", "关闭"))}</div>${body}`
   if (!modal.open) modal.showModal()
 }
+
+let draftID = ""
+const blank = () => !target && !report
 function top() {
   document.documentElement.lang = zh ? "zh-CN" : "en"
-  const active = tab
+  const first = blank()
   $("#nav").innerHTML = `<div class="container nav">
- <button class="logo bare" data-act="demo" title="${t("Open demo", "打开演示")}"><img alt="" src="./assets/mark.svg">LigOpt</button>
- <nav>${[
-   ["home", "layout-dashboard", t("Workspace", "工作台")],
-   ["tools", "workflow", t("Tool trace", "工具记录")],
-   ["data", "database", t("Data audit", "数据审查")],
- ]
-   .map(([key, id, name]) =>
-     button(key, id, name, active === key ? "active" : "", active === key ? 'aria-current="page"' : ""),
-   )
-   .join("")}</nav>
- <div class="actions">${button("lang", "globe", zh ? "EN" : "中文", "bare language")}${ib("help", "circle-help", t("Guide", "使用说明"))}<span class="sep"></span>${button("new", "plus", t("New target", "新靶点"), "primary")}</div></div>`
+    <button class="logo bare" data-act="home" aria-label="LigOpt · ${t("Workspace", "工作台")}"><img alt="" src="./assets/mark.svg">LigOpt</button>
+    <nav>${[
+      ["home", "layout-dashboard", t("Workspace", "工作台")],
+      ["tools", "shapes", report ? t("Tool trace", "工具记录") : t("Tool library", "工具库")],
+      ["data", "database", t("Data audit", "数据审查")],
+    ]
+      .map(([key, id, label]) =>
+        button(key, id, label, tab === key ? "active" : "", tab === key ? 'aria-current="page"' : ""),
+      )
+      .join("")}</nav>
+    <div class="actions">${button("lang", "globe", zh ? "EN" : "中文", "bare language")}${ib("help", "circle-help", t("Guide", "使用说明"))}<span class="sep"></span>${first ? button("import", "upload", t("Import run", "导入报告"), "dark") : button("new", "plus", t("New target", "新靶点"), "primary")}</div>
+  </div>`
   $("#footer").innerHTML =
-    `<div class="container foot"><span>${icon("shield-check", 16)}${t("Research use only · Computational evidence", "仅供研究使用 · 计算证据")}</span>${link("https://github.com/yyifan-Onyen/ligopt-studio", t("Source on GitHub", "GitHub 源码"))}</div>`
+    `<div class="container foot"><span>${icon("shield-check", 16)}${t("Local files stay in your browser", "本地文件仅在浏览器中处理")}</span>${link("https://github.com/yyifan-Onyen/ligopt-studio", t("Source on GitHub", "GitHub 源码"))}</div>`
 }
+
+function entry() {
+  return `<section class="launch">
+    <div class="hero-graphic" aria-hidden="true">
+      <img fetchpriority="high" src="./assets/protein-art.webp" width="1536" height="1024" alt="">
+    </div>
+    <div class="launch-content">
+     <h1>${t("Explore a <em>protein</em>", "探索你的<em>靶点</em>")}</h1>
+     <p>${t("Look up a public structure or open your own protein file.", "输入蛋白编号，或打开自己的结构文件。")}</p>
+     <form id="pdb-form" class="lookup" novalidate>
+      ${icon("search", 22)}
+      <input id="pdb" placeholder="${t("PDB or UniProt ID", "PDB 或 UniProt 编号")}" aria-label="${t("PDB or UniProt ID", "PDB 或 UniProt 编号")}" spellcheck="false" aria-describedby="problem" autocomplete="off" value="${esc(draftID)}">
+      <button class="primary" type="submit">${t("Load target", "载入靶点")}</button>
+     </form>
+     <label class="drop" id="drop">
+       ${icon("cloud-upload", 24)}
+       <span>${t("Drop a PDB file or <b>browse</b>", "拖入 PDB 文件或<b>选择文件</b>")}</span>
+       <small>${t("Max 10 MB", "上限 10 MB")}</small>
+       <input type="file" id="local-pdb" accept=".pdb,.ent" aria-label="${t("Open local PDB file", "打开本地 PDB 文件")}">
+     </label>
+     <div id="problem" role="status" class="warn"></div>
+     <div class="example"><span>${t("Try an example", "试用示例")}</span>
+     ${button("demo", "play", t("ABL1 kinase", "ABL1 激酶"), "example-btn")}</div>
+    </div>
+  </section>
+  <section class="collection">
+    <div class="head"><h2>${t("Tool library", "工具库")} <span class="total">${catalog.length}</span></h2>
+      <div class="actions">${ib("prev", "chevron-left", t("Previous tools", "上一组工具"))}${ib("next", "chevron-right", t("More tools", "下一组工具"))}<span class="sep"></span>${ib("gallery", "grid-2x2", t("View all tools", "查看全部工具"))}</div>
+    </div>
+    <div class="rail" id="rail">${catalog.map((item) => tile(item.key)).join("")}</div>
+  </section>`
+}
+function bindEntry() {
+  const field = $("#pdb"),
+    drop = $("#drop"),
+    problem = $("#problem")
+  field.oninput = () => {
+    draftID = field.value
+    cancelPending()
+    problem.textContent = ""
+    field.removeAttribute("aria-invalid")
+  }
+  $("#pdb-form").onsubmit = (e) => {
+    e.preventDefault()
+    const id = field.value.trim().toUpperCase()
+    if (!/^(?:[0-9][A-Z0-9]{3}|[A-Z0-9]{6}|[A-Z0-9]{10})$/.test(id)) {
+      cancelPending()
+      problem.textContent = t(
+        "Use a 4-character PDB ID or a 6- or 10-character UniProt ID.",
+        "请输入 4 位 PDB 编号或 6 位、10 位 UniProt 编号。",
+      )
+      field.setAttribute("aria-invalid", "true")
+      field.focus()
+      return
+    }
+    draftID = id
+    if (id.length === 4) loadStructure(id)
+    else lookupProtein(id)
+  }
+  const openFiles = (files) => {
+    if (!files?.length) return
+    cancelPending()
+    if (files.length !== 1 || !/\.(pdb|ent)$/i.test(files[0].name) || files[0].size > 10000000) {
+      problem.textContent = t(
+        "Choose one .pdb or .ent file up to 10 MB.",
+        "请选择一个大小不超过 10 MB 的 .pdb 或 .ent 文件。",
+      )
+      return
+    }
+    loadStructure(null, files[0])
+  }
+  $("#local-pdb").onchange = (e) => {
+    openFiles(e.target.files)
+    e.target.value = ""
+  }
+  drop.ondragover = (e) => {
+    e.preventDefault()
+    drop.classList.add("drag")
+  }
+  drop.ondragleave = () => drop.classList.remove("drag")
+  drop.ondrop = (e) => {
+    e.preventDefault()
+    drop.classList.remove("drag")
+    openFiles(e.dataTransfer.files)
+  }
+  const rail = $("#rail")
+  rail.onscroll = updateRail
+  updateRail()
+}
+function scrollRail(direction) {
+  const el = $("#rail")
+  el.scrollBy({
+    left: direction * el.clientWidth,
+    behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "instant" : "smooth",
+  })
+}
+function updateRail() {
+  const el = $("#rail")
+  if (!el) return
+  $('[data-act="prev"]').disabled = el.scrollLeft < 2
+  $('[data-act="next"]').disabled = el.scrollLeft + el.clientWidth >= el.scrollWidth - 2
+}
+window.addEventListener("resize", updateRail)
+
+// Keep labels outside the scrolling tool strip so they aren't clipped.
+const tip = document.createElement("div")
+let tipButton
+tip.id = "tool-tip"
+tip.setAttribute("aria-hidden", "true")
+function hideTip() {
+  tipButton = null
+  tip.remove()
+}
+function showTip(button) {
+  tipButton = button
+  tip.textContent = button.dataset.tip
+  document.body.append(tip)
+  positionTip()
+}
+function positionTip() {
+  if (!tipButton) return
+  const { left, right, width, top, bottom } = tipButton.getBoundingClientRect()
+  if (bottom < 0 || top > innerHeight || left > innerWidth || right < 0) return hideTip()
+  const x = left + (width - tip.offsetWidth) / 2
+  tip.style.left = Math.max(8, Math.min(innerWidth - tip.offsetWidth - 8, x)) + "px"
+  tip.style.top = (top > tip.offsetHeight + 12 ? top - 8 : bottom + tip.offsetHeight + 8) + "px"
+}
+document.addEventListener("pointerover", (e) => {
+  const button = e.target.closest("[data-tip]")
+  if (button && e.pointerType !== "touch" && !button.contains(e.relatedTarget)) showTip(button)
+})
+document.addEventListener("pointerout", (e) => {
+  const button = e.target.closest("[data-tip]")
+  if (button && !button.contains(e.relatedTarget)) hideTip()
+})
+document.addEventListener("focusin", (e) => {
+  if (e.target.matches("[data-tip]:focus-visible")) showTip(e.target)
+})
+document.addEventListener("focusout", hideTip)
+window.addEventListener("resize", positionTip)
+window.addEventListener("scroll", positionTip, true)
+
 function heading() {
   const isDemo = report === demo && !target
   const name = target
@@ -101,9 +250,9 @@ function heading() {
   return `<section class="heading"><div><div class="title"><h1>${esc(name)}</h1>
  <span class="badge">${icon(target ? "clipboard-check" : isDemo ? "history" : "folder-open", 14)}${target ? t("Intake", "受理清单") : isDemo ? t("Demo replay", "演示回放") : t("Local report", "本地报告")}</span></div>
  <div class="meta">${meta.map((m) => `<span>${m}</span>`).join("")}</div></div>
- <div class="actions">${!isDemo ? button("demo", "rotate-ccw", t("Demo", "演示"), "bare") : ""}
+ <div class="actions">
  ${!target && report.insights ? button("ai", "sparkles", t("AI review", "AI 解读"), "ai") : ""}
- ${button("import", "upload", t("Import run", "导入记录"))}
+ ${button("import", "upload", t("Import run", "导入报告"))}
  ${button("export", "download", target ? t("Export brief", "导出需求") : t("Export report", "导出报告"))}</div></section>`
 }
 function viewerPanel() {
@@ -165,7 +314,7 @@ function plot() {
   const line = (s, i) => {
     const a = y(s.baseline),
       b = y(s.selected)
-    const c = i ? "var(--purple)" : "var(--mint)"
+    const c = i ? "var(--berry)" : "var(--accent)"
     return `<g class="series line${i}" color="${c}">
    <path d="M92 ${a} L362 ${b}" stroke="currentColor" stroke-width="2.7" stroke-linecap="round" fill="none" ${i ? 'stroke-dasharray="7 6"' : ""}/>
    ${[
@@ -177,12 +326,12 @@ function plot() {
        let yy = h + (h > 132 || (h > 32 && other !== undefined && score > other) ? -13 : 23)
        if (other !== undefined && Math.abs(h - y(other)) < 36)
          yy = h + (score > other || (score === other && !i) ? -13 : 22)
-       return `<circle cx="${x}" cy="${h}" r="6" fill="currentColor" stroke="#122033" stroke-width="2.5"/><text x="${x}" y="${yy}" text-anchor="middle" class="label" fill="currentColor">${value(score)}</text>`
+       return `<circle cx="${x}" cy="${h}" r="6" fill="currentColor" stroke="#fffaf4" stroke-width="2.5"/><text x="${x}" y="${yy}" text-anchor="middle" class="label" fill="currentColor">${value(score)}</text>`
      })
      .join("")}</g>`
   }
   return `<svg class="plot" viewBox="0 0 435 204" role="img" aria-label="${t("Docking scores in kcal/mol", "对接评分，单位 kcal/mol")}">
- ${Array.from({ length: n + 1 }, (_, i) => `<text x="34" y="${y(low + i * step) + 5}" text-anchor="end">${low + i * step}</text><path d="M48 ${y(low + i * step)}H432" stroke="#334054" stroke-dasharray="3 5"/>`).join("")}
+ ${Array.from({ length: n + 1 }, (_, i) => `<text x="34" y="${y(low + i * step) + 5}" text-anchor="end">${low + i * step}</text><path d="M48 ${y(low + i * step)}H432" stroke="#dfd5c8" stroke-dasharray="3 5"/>`).join("")}
  ${sets.map(line).join("")}
  <text x="92" y="194" text-anchor="middle">${t("Baseline", "起点")}</text>
  <text x="362" y="194" text-anchor="middle">${t("Submitted", "提交")}</text>
@@ -193,7 +342,7 @@ function scorePanel() {
   const metric = (
     s,
     index,
-  ) => `<button type="button" data-act="series" data-index="${index}" class="metric ${index ? "purple" : ""}" aria-pressed="true" ${s ? "" : "disabled"}>
+  ) => `<button type="button" data-act="series" data-index="${index}" class="metric ${index ? "berry" : ""}" aria-pressed="true" ${s ? "" : "disabled"}>
   <span><i class="dash"></i>${index ? t("Review Δ", "复核 Δ") : t("Search Δ", "搜索 Δ")}</span>
   <strong>${s ? delta(difference(s)) : "—"}</strong></button>`
   return `<section class="card score">
@@ -203,40 +352,64 @@ function scorePanel() {
  <button data-act="scores" class="result ${report.review?.passed ? "pass" : ""}">${icon(report.review?.passed ? "circle-check" : "triangle-alert", 18)}<span><b>${status}</b>${detail}</span>${icon("chevron-right", 16)}</button>
  </section>`
 }
+
 const stages = () => [
-  ["scan", t("Inspection", "任务检查"), ["get_task_state", "inspect_ligand", "get_history"]],
-  [
-    "database",
-    t("Evidence", "证据检索"),
-    report.available.filter((n) => n.startsWith("read_") || n === "search_assay_evidence"),
-  ],
-  ["atom", t("Proposals", "候选提案"), ["edit_ligand"]],
-  [
-    "activity",
-    t("Evaluation", "计算评估"),
-    [
-      "evaluate_candidate",
-      "inspect_contact_evidence",
-      "inspect_pose_agreement",
-      "review_failures",
-      "check_candidate_assay",
-    ],
-  ],
-  ["clipboard-check", t("Submission", "提交"), ["submit_candidate"]],
+  t("Inspection", "任务检查"),
+  t("Evidence", "证据检索"),
+  t("Proposals", "候选提案"),
+  t("Evaluation", "计算评估"),
+  t("Submission", "提交"),
 ]
-const stageFor = (n) => stages().findIndex((a) => a[2].includes(n))
+function picture(image) {
+  return `<span class="art" aria-hidden="true" style="--col:${(image % 6) * 20}%;--row:${Math.floor(image / 6) * 50}%"></span>`
+}
+function tile(key, order = null, error = false) {
+  const tool = toolInfo(key)
+  const name = zh ? tool.zh : tool.en
+  const label =
+    order === null ? name : `${order}. ${name} · ${error ? t("Error", "错误") : t("Returned", "已返回")}`
+  return `<button type="button" data-act="inspect" data-key="${esc(key)}" ${order === null ? "" : `data-order="${order}"`} class="tool ${error ? "error" : ""}" data-tip="${esc(label)}" aria-label="${esc(label)}" aria-haspopup="dialog">${picture(tool.image)}${order !== null ? `<i aria-hidden="true">${order}</i>` : ""}${error ? icon("circle-alert", 16) : ""}</button>`
+}
+function showTool(key, order) {
+  const tool = toolInfo(key)
+  const used = report?.calls.filter((c) => c.tool === key) || []
+  const stage = stages()[tool.stage]
+  const info = report
+    ? [
+        [t("Calls", "调用次数"), used.length],
+        [t("Call errors", "调用报错"), used.filter((c) => c.error).length],
+      ]
+    : []
+  if (order)
+    info.unshift(
+      [t("Call", "调用序号"), order],
+      [
+        t("Status", "返回状态"),
+        report.calls[order - 1].error ? t("Error", "错误") : t("Returned", "已返回"),
+      ],
+    )
+  show(
+    esc(zh ? tool.zh : tool.en),
+    `<div class="tool-detail">${picture(tool.image)}<div>${stage ? `<span class="badge">${stage}</span>` : ""}
+ <p>${esc(zh ? tool.explanation : tool.description)}</p></div></div>
+ ${report ? rows(info) : `<p class="sub">${t("This is a tool reference. Import a completed run to inspect recorded calls.", "这里展示工具说明。导入已完成的报告后，可查看实际调用记录。")}</p>`}
+ ${used.length ? button("occurrences", "list-ordered", t("Show calls", "查看调用"), "primary", `data-key="${esc(key)}"`) : ""}`,
+  )
+}
 function workflow() {
   return `<section class="card workflow">
  <div class="head"><h2>${icon("workflow", 20)}${t("Workflow", "工作流程")} <span class="divider">${report.calls.length} ${t("tool calls", "次工具调用")}</span></h2>
  ${button("tools", "list-ordered", t("View trace", "查看记录"), "bare accent")}</div>
  <div class="stages">${stages()
-   .map(([i, name, keys], k) => {
-     const a = report.calls.filter((c) => keys.includes(c.tool))
-     return `<button data-act="stage" data-stage="${k}"><span class="stage-icon">${icon(i, 23)}</span><span><b>${name}</b><small>${a.length} ${t(a.length === 1 ? "call" : "calls", "次调用")}${a.some((c) => c.error) ? " · !" : ""}</small></span></button>`
+   .map((name, k) => {
+     const calls = report.calls.filter((c) => toolInfo(c.tool).stage === k)
+     const label = `${name} · ${calls.length} ${t(calls.length === 1 ? "call" : "calls", "次调用")}`
+     return `<button data-act="stage" data-stage="${k}" data-tip="${label}" aria-label="${label}">${picture([7, 3, 9, 5, 11][k])}${calls.some((c) => c.error) ? icon("circle-alert", 16) : ""}</button>`
    })
    .join("")}</div>
  </section>`
 }
+
 function overview() {
   const { steps, dockings, evidence, calls, available } = report
   return `<div class="split">${viewerPanel()}${scorePanel()}</div>${workflow()}
@@ -270,47 +443,47 @@ function rows(pairs) {
 function stats(items) {
   return `<div class="stats">${items.map(([n, v]) => `<div><small>${n}</small><strong>${v}</strong></div>`).join("")}</div>`
 }
+
 function trace() {
-  return `<section class="card pad page">
- <div class="head"><h2>${icon("workflow", 21)}${t("Tool trace", "工具记录")}</h2>
- <div class="seg">${button("timeline", "", t("Timeline", "时间线"), mode === "timeline" ? "chosen" : "")}${button("catalog", "", t("All tools", "全部工具"), mode === "catalog" ? "chosen" : "")}</div></div>
- ${stats([
-   [t("Enabled tools", "可用工具"), report.available.length],
-   [t("Distinct tools used", "实际调用种类"), tally(report.calls.map((c) => c.tool))],
-   [t("Calls", "调用次数"), report.calls.length],
-   [t("Call errors", "调用报错"), report.calls.filter((c) => c.error).length],
- ])}
- <div class="filters"><label class="field">${icon("search")}<input type="search" id="query" aria-label="${t("Find tool", "查找工具")}" placeholder="${t("Find a tool", "查找工具")}" value="${esc(query)}"></label>
+  const total = report ? report.available.length : catalog.length
+  return `<section class="${report ? "card pad page" : "library-page"}">
+ <div class="head">${
+   report
+     ? `<h2>${icon("workflow", 21)}${t("Tool trace", "工具记录")}</h2>
+ <div class="seg">${button("timeline", "", t("Timeline", "时间线"), mode === "timeline" ? "chosen" : "")}${button("catalog", "", t("All tools", "全部工具"), mode === "catalog" ? "chosen" : "")}</div>`
+     : `<h1>${t("Tool library", "工具库")} <span class="total">${total}</span></h1>`
+ }</div>
+ ${
+   report
+     ? stats([
+         [t("Enabled tools", "可用工具"), total],
+         [t("Distinct tools used", "实际调用种类"), tally(report.calls.map((c) => c.tool))],
+         [t("Calls", "调用次数"), report.calls.length],
+         [t("Call errors", "调用报错"), report.calls.filter((c) => c.error).length],
+       ])
+     : `<p>${t("Select an illustration to explore a tool. Available tools depend on the run.", "点选插图了解工具。实际可用工具由运行配置决定。")}</p>`
+ }
+ <div class="filters"><label class="field">${icon("search")}<input type="search" id="query" aria-label="${t("Find a tool", "查找工具")}" placeholder="${t("Find a tool", "查找工具")}" value="${esc(query)}"></label>
  <label class="select"><select id="filter" aria-label="${t("Workflow stage", "阶段")}"><option value="all">${t("All stages", "全部阶段")}</option>
  ${stages()
-   .map((s, i) => `<option value="${i}" ${filter === String(i) ? "selected" : ""}>${s[1]}</option>`)
+   .map((name, i) => `<option value="${i}" ${filter === String(i) ? "selected" : ""}>${name}</option>`)
    .join("")}</select>${icon("chevron-down", 16)}</label></div>
  <div id="trace-table"></div>
- <p>${t("Each row counts a tool invocation. Docking evaluations and post-submission review are tracked separately.", "这里统计工具调用。实际对接次数和提交后的复核另行计数。")}</p>
  </section>`
 }
 function fillTrace() {
-  const all = mode === "catalog"
-  const records = (all ? report.available.map((tool) => ({ tool })) : report.calls).map((r, i) => ({
-    ...r,
-    index: i + 1,
-  }))
-  const shown = records.filter(
-    ({ tool }) =>
-      tool.includes(query.toLowerCase().trim()) &&
-      (filter === "all" || String(stageFor(tool)) === filter),
-  )
-  $("#trace-table").innerHTML = shown.length
-    ? `<div class="scroll"><table><thead><tr><th>#</th><th>${t("Tool", "工具")}</th><th>${t("Stage", "阶段")}</th><th>${all ? t("Calls", "次数") : t("Call status", "调用状态")}</th></tr></thead>
- <tbody>${shown
-   .map(
-     (r) => `<tr><td>${String(r.index).padStart(2, "0")}</td><td><code>${esc(r.tool)}</code></td>
- <td>${stages()[stageFor(r.tool)]?.[1] || "—"}</td>
- <td>${all ? report.calls.filter((c) => c.tool === r.tool).length : r.error ? `<span class="warn">${t("Error", "错误")}</span>` : `<span class="accent">${icon("check", 15)} ${t("Returned", "已返回")}</span>`}</td></tr>`,
-   )
-   .join("")}</tbody></table></div>`
-    : `<p>${t("No tools match this filter.", "没有符合条件的工具。")}</p>`
+  const timeline = report && mode === "timeline"
+  const items = timeline
+    ? report.calls.map(({ tool, error }, i) => ({ key: tool, error, order: i + 1 }))
+    : report
+      ? report.available.map((key) => ({ key }))
+      : catalog
+  const matches = items.filter(({ key }) => matchesTool(key, query, filter))
+  $("#trace-table").innerHTML = matches.length
+    ? `<div class="tool-grid ${timeline ? "timeline" : ""}">${matches.map((item) => tile(item.key, item.order, item.error)).join("")}</div>`
+    : `<p>${t("No matching tools in this view.", "当前视图没有符合条件的工具。")}</p>`
 }
+
 function audit() {
   const d = report.dataset
   if (!d)
@@ -380,25 +553,41 @@ function count() {
       ? t("Ready for expert review · No computation started", "可以交由专家复查 · 未启动计算")
       : t("Pending confirmations", "待确认事项") + " · " + (5 - n)
 }
+
+function noReport() {
+  return `<section class="card empty-audit">
+  ${picture(5)}
+  <div><h1>${t("Data audit", "数据审查")}</h1>
+   <p>${t("Open a LigOpt report to check the dataset split and review overlap between training, validation and test records.", "打开 LigOpt 报告，查看数据划分及训练、验证、测试记录之间的重复情况。")}</p>
+   <div class="actions">${button("import", "upload", t("Import run", "导入报告"), "primary")}
+   ${!target ? button("demo", "play", t("Try the ABL1 example", "查看 ABL1 示例"), "bare") : button("home", "clipboard-check", t("Project intake", "受理清单"), "bare")}</div>
+  </div></section>`
+}
 function render() {
+  hideTip()
   viewerHandle?.dispose()
   viewerHandle = null
   document.body.classList.remove("expanded")
   $("#nav").inert = false
   top()
-  app.innerHTML =
-    heading() +
-    (target
-      ? tab === "home"
-        ? intake()
-        : emptyTargetTab()
-      : tab === "home"
-        ? overview()
-        : tab === "tools"
-          ? trace()
-          : audit())
+  const landing = blank() && tab === "home"
+  document.body.classList.toggle("landing", landing)
+  const content =
+    tab === "tools"
+      ? trace()
+      : tab === "data"
+        ? report
+          ? audit()
+          : noReport()
+        : target
+          ? intake()
+          : report
+            ? overview()
+            : entry()
+  app.innerHTML = (blank() ? "" : heading()) + content
+  if (landing) bindEntry()
   if (tab === "home") mountViewer()
-  if (!target && tab === "tools") {
+  if (tab === "tools") {
     fillTrace()
     $("#query").oninput = (e) => {
       query = e.target.value
@@ -421,19 +610,21 @@ function render() {
     )
   }
 }
-function navigate(dest) {
+function cancelPending() {
   request?.abort()
   request = null
+}
+function navigate(dest) {
+  cancelPending()
   tab = dest
   render()
   window.scrollTo(0, 0)
 }
-function setReport(r) {
-  request?.abort()
-  request = null
+function setReport(r, reference = null) {
   report = r
   target = null
-  model = report.pdb === "1IEP" ? demoModel : null
+  model = reference
+  draftID = ""
   style = "ribbon"
   ligand = true
   filter = "all"
@@ -442,30 +633,63 @@ function setReport(r) {
   modal.close()
   navigate("home")
 }
-function newTarget() {
-  request?.abort()
-  request = null
-  show(
-    t("New target", "新靶点"),
-    `<p>${t("Look up a public protein or open a local PDB file to prepare a project brief.", "查找公开蛋白记录或打开本地 PDB 文件，整理项目需求。")}</p>
- <form id="pdb-form"><label for="pdb">${t("PDB or UniProt ID", "PDB 或 UniProt 编号")}</label><div class="line">
- <input id="pdb" placeholder="1IEP / P00520" pattern="[a-zA-Z0-9]{4}|[a-zA-Z0-9]{6}|[a-zA-Z0-9]{10}" required maxlength="10" autocomplete="off">
- <button class="primary" type="submit">${icon("search")}${t("Look up", "查询")}</button></div></form>
- <p class="sub">${t("Public lookups send only the ID to RCSB PDB (4 characters) or UniProt (6 or 10 characters).", "公开查询只发送编号。四位编号发往 RCSB PDB，六位或十位编号发往 UniProt。")}</p>
- <label class="file">${icon("file-up", 22)}${t("Open local PDB", "打开本地 PDB")}<input id="local-pdb" type="file" accept=".pdb,.ent"></label>
- <p class="sub">${t("PDB text up to 10 MB · 4–3,500 Cα positions in the displayed chain. Local files stay in your browser.", "PDB 文本上限 10 MB，显示链含 4–3500 个 Cα 坐标。本地文件仅在浏览器中处理。")}</p><p class="warn" id="problem" role="alert"></p>`,
-  )
-  $("#pdb-form").onsubmit = (e) => {
-    e.preventDefault()
-    const id = $("#pdb").value.toUpperCase()
-    if (id.length === 4) loadStructure(id)
-    else lookupProtein(id)
-  }
-  $("#local-pdb").onchange = (e) => {
-    const file = e.target.files[0]
-    if (file) loadStructure(null, file)
+async function openExample() {
+  cancelPending()
+  const controller = (request = new AbortController())
+  const dest = tab === "data" ? "data" : "home"
+  const problem = $("#problem")
+  if (problem) problem.textContent = t("Opening the example…", "正在打开示例…")
+  try {
+    const [json, pdb] = await Promise.all(
+      ["example.json", "1iep.pdb"].map(async (file) => {
+        const r = await fetch("./assets/" + file, { signal: controller.signal })
+        if (!r.ok) throw Error()
+        return r.text()
+      }),
+    )
+    if (request !== controller) return
+    const sample = readReport(JSON.parse(json)),
+      reference = parsePDB(pdb, true)
+    if (sample.pdb !== reference.code) throw Error()
+    demo = sample
+    setReport(demo, reference)
+    if (dest === "data") navigate(dest)
+  } catch {
+    if (request !== controller) return
+    if (problem) problem.textContent = ""
+    toast(
+      t(
+        "The example is unavailable. You can still open your own files.",
+        "暂时无法打开示例，仍可打开自己的文件。",
+      ),
+    )
   }
 }
+function resetWorkspace() {
+  draftID = ""
+  report = null
+  target = null
+  model = null
+  demo = null
+  query = ""
+  filter = "all"
+  mode = "catalog"
+  modal.close()
+  navigate("home")
+}
+const unsavedBrief = () => target && (target.notes || target.checks.some(Boolean))
+function newTarget() {
+  if (unsavedBrief()) {
+    show(
+      t("Start a new target?", "开始新的靶点项目？"),
+      `<p>${t("Starting over clears this brief. Download a copy to keep your notes.", "开始新项目会清空当前需求。可先下载副本保留备注。")}</p>
+    <div class="actions">${button("export", "download", t("Export brief", "导出需求"))}${button("start", "plus", t("New target", "新靶点"), "primary")}</div>`,
+    )
+    return
+  }
+  resetWorkspace()
+}
+
 async function lookupProtein(accession) {
   request?.abort()
   const controller = (request = new AbortController())
@@ -501,6 +725,7 @@ async function lookupProtein(accession) {
           label: [ref.id, props.Method, props.Resolution].filter((v) => v && v !== "-").join("  ·  "),
         }
       })
+    report = null
     target = {
       name: record.genes?.[0]?.geneName?.value || accession,
       protein,
@@ -574,14 +799,11 @@ async function loadStructure(code, file = null, attach = false, linked = null) {
   if (problem) problem.textContent = t("Reading structure…", "正在读取结构…")
   try {
     if (file && file.size > 10000000) throw Error()
-    const loaded =
-      code === "1IEP" && (!linked?.chains.length || linked.chains.includes("A"))
-        ? demoModel
-        : parsePDB(
-            file ? await file.text() : await fetchPDB(code, controller.signal),
-            false,
-            linked?.chains.length ? linked.chains : null,
-          )
+    const loaded = parsePDB(
+      file ? await file.text() : await fetchPDB(code, controller.signal),
+      false,
+      linked?.chains.length ? linked.chains : null,
+    )
     if (request !== controller) return
     if (code && code !== loaded.code.toUpperCase()) throw Error()
     model = loaded
@@ -590,6 +812,7 @@ async function loadStructure(code, file = null, attach = false, linked = null) {
     if (linked) {
       target.pdb = code
     } else if (!attach) {
+      report = null
       target = {
         pdb: code,
         name: code
@@ -617,12 +840,13 @@ function importRun() {
   show(
     t("Import a run", "导入运行记录"),
     `<p>${t("Choose a LigOpt review JSON. The viewer reads it locally and discards it on refresh.", "选择 LigOpt 审查报告 JSON。文件只在本地读取，刷新即清除。")}</p>
+ ${unsavedBrief() ? `<p class="warn">${t("Importing replaces your current brief. Save a copy to keep your notes.", "导入报告会替换当前项目。请先导出需求以保留备注。")}</p>${button("export", "download", t("Export brief", "导出需求"))}` : ""}
  <label class="file">${icon("file-json", 22)}${t("Choose report", "选择报告")}<input id="json" type="file" accept=".json,application/json"></label>
  <p class="sub">${t("Generate a compatible report from a completed local run.", "对已完成的本地运行执行以下命令生成报告。")}</p>
  <pre>ligopt export-report RUN_DIR --output report.json</pre>
  <p>${t("Add the original split CSV with", "如要审查数据划分，请在命令中添加")} <code>--assays split.csv</code>${t(" to check dataset separation.", "。")}</p>
  <a href="./assets/example.json" download="ligopt-example.json">${icon("download", 16)} ${t("Download sample report", "下载报告样例")}</a>
- <p class="warn" id="problem" role="alert"></p>`,
+ <p class="warn" id="import-error" role="alert"></p>`,
   )
   $("#json").onchange = async (e) => {
     const file = e.target.files[0]
@@ -632,8 +856,8 @@ function importRun() {
       const data = readReport(JSON.parse(await file.text()))
       if (modal.open && e.target.isConnected) setReport(data)
     } catch {
-      if ($("#problem"))
-        $("#problem").textContent = t(
+      if (modal.open && e.target.isConnected)
+        $("#import-error").textContent = t(
           "Expected a valid ligopt-review-1 JSON file under 2 MB.",
           "请使用不超过 2 MB 的有效 ligopt-review-1 JSON。",
         )
@@ -673,20 +897,19 @@ function showAI() {
 function help() {
   show(
     t("Using LigOpt", "使用 LigOpt"),
-    `<h3>${t("Explore a recorded run", "查看一次运行")}</h3><p>${t("This demo replays an ABL1 tutorial run with archived actions. The submission has no experimental validation. The structure is the original crystal reference, separate from the submitted candidate.", "此演示回放 ABL1 教程中的归档操作，展示计算结果，尚无药物验证。结构图显示原始晶体参照，与提交候选分开。")}</p>
- <p>${link("https://www.rcsb.org/structure/1IEP", "RCSB PDB · 1IEP")} · ${link("https://www.uniprot.org/uniprotkb/P00520", "UniProt · P00520")}</p>
- <h3>${t("Try a different protein", "查看其他蛋白")}</h3>
- <p>${t("New target accepts UniProt identifiers, public PDB entries and local PDB files. Drag to rotate, scroll to zoom and select the ligand label to toggle it in the demo.", "使用“新靶点”查询 UniProt 编号、查看公开或本地 PDB 并整理项目清单。拖动旋转，滚轮缩放，单击演示的配体标签可隐藏或显示配体。")}</p>
- <h3>${t("Review your run", "查看自己的记录")}</h3>
- <p>${t("Import a report exported from the local workflow. Docking and training stay offline. Public AI commentary is generated ahead of time from summary statistics.", "导入本地工作流导出的报告。网页不执行对接或训练。公开的 AI 解读由汇总统计预先生成。")}</p>`,
+    `<h3>${t("Start with your protein", "从自己的靶点开始")}</h3>
+    <p>${t("Enter a four-character PDB ID to open a public structure, or a UniProt accession to see the protein record and choose a linked structure. Lookups send the identifier to RCSB PDB or UniProt.", "输入四位 PDB 编号可查看公开结构，输入 UniProt 主编号可查看蛋白记录并选择关联结构。查询时会向相应的公开数据库发送编号。")}</p>
+    <p>${t("You can also drop a local .pdb or .ent file up to 10 MB. Files and notes stay in this tab. Drag to rotate the structure and scroll to zoom. Export the brief before leaving.", "也可以拖入不超过 10 MB 的本地 .pdb 或 .ent 文件。文件和备注仅在本页处理。拖动可旋转结构，滚轮可缩放。离开前请导出项目需求。")}</p>
+    <h3>${t("Explore the tools", "浏览工具")}</h3>
+    <p>${t("Hover or focus to see a tool name. Select its picture for details. Import a completed LigOpt report to inspect recorded calls and scores. This site does not run docking or training.", "悬停或用键盘聚焦可显示工具名称，点选图片可查看说明。导入已完成的 LigOpt 报告可查看实际调用和评分。网页不执行对接或训练。")}</p>
+    <h3>${t("Optional example", "可选示例")}</h3>
+    <p>${t("The ABL1 example replays an archived run and displays its original crystal reference. The submitted candidate has no experimental validation. The AI commentary was saved with the report.", "ABL1 示例回放归档记录，结构图展示原始晶体参照。提交候选尚未经过实验验证。AI 解读已随报告保存。")}</p>
+    <p>${link("https://www.rcsb.org/structure/1IEP", "RCSB PDB · 1IEP")} · ${link("https://www.uniprot.org/uniprotkb/P00520", "UniProt · P00520")}</p>`,
   )
-}
-function emptyTargetTab() {
-  return `<section class="card pad"><h2>${t("Awaiting a run report", "等待运行报告")}</h2><p>${t("No tool or data records are linked to this structure. Import a completed run or return to project intake.", "此结构还没有关联运行记录。请导入已完成的报告，或返回项目受理清单。")}</p>${button("home", "clipboard-check", t("Project intake", "受理清单"))}</section>`
 }
 function openTab(dest) {
   filter = "all"
-  mode = "timeline"
+  mode = report ? "timeline" : "catalog"
   query = ""
   navigate(dest)
 }
@@ -715,7 +938,24 @@ function series(btn) {
   toggle(btn, btn.getAttribute("aria-pressed") !== "true")
 }
 const actions = {
-  demo: () => setReport(demo),
+  demo: openExample,
+  start: resetWorkspace,
+  inspect: (btn) => showTool(btn.dataset.key, btn.dataset.order),
+  prev: () => scrollRail(-1),
+  next: () => scrollRail(1),
+  gallery: () => {
+    mode = "catalog"
+    query = ""
+    filter = "all"
+    navigate("tools")
+  },
+  occurrences: (btn) => {
+    query = btn.dataset.key
+    filter = "all"
+    mode = "timeline"
+    modal.close()
+    navigate("tools")
+  },
   new: newTarget,
   linked: () => {
     const entry = target.options.find((o) => o.code === $("#linked").value)
@@ -730,8 +970,9 @@ const actions = {
   import: importRun,
   help,
   ai: showAI,
-  "load-structure": () => loadStructure(report.pdb, null, true),
+  "load-structure": () => loadStructure(report.pdb.toUpperCase(), null, true),
   lang: () => {
+    cancelPending()
     zh = !zh
     try {
       localStorage.setItem("ligopt-language", zh ? "zh" : "en")
@@ -792,28 +1033,10 @@ document.addEventListener("click", (event) => {
   if (btn) actions[btn.dataset.act]?.(btn)
 })
 document.addEventListener("keydown", (e) => {
+  if (e.key === "Escape") hideTip()
   if (e.key === "Escape" && document.body.classList.contains("expanded")) expand()
 })
 modal.addEventListener("close", () => {
-  if (!modal.open) {
-    request?.abort()
-    request = null
-    modal.replaceChildren()
-  }
+  if (!modal.open) modal.replaceChildren()
 })
-try {
-  const files = await Promise.all(
-    ["example.json", "1iep.pdb"].map((f) =>
-      fetch("./assets/" + f).then((r) => {
-        if (!r.ok) throw Error()
-        return r.text()
-      }),
-    ),
-  )
-  demo = readReport(JSON.parse(files[0]))
-  demoModel = parsePDB(files[1], true)
-  setReport(demo)
-} catch (error) {
-  console.error(error)
-  app.innerHTML = `<p role="alert">${t("The demo could not be loaded. Refresh to retry.", "未能载入演示。请刷新重试。")}</p>`
-}
+render()

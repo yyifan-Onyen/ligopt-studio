@@ -84,15 +84,15 @@ export function parsePDB(text, showSTI = false, allowedChains = null) {
   }
 }
 const colors = [
-  [88, 141, 255],
-  [101, 121, 255],
-  [155, 124, 255],
-  [170, 142, 255],
-  [105, 169, 255],
-  [54, 222, 228],
-  [64, 206, 205],
+  [207, 77, 46],
+  [246, 113, 43],
+  [254, 159, 55],
+  [255, 184, 102],
+  [245, 124, 91],
+  [214, 86, 83],
+  [177, 67, 83],
 ]
-const gold = [255, 171, 54]
+const ligandColor = [48, 181, 147]
 function color(t) {
   const p = t * (colors.length - 1),
     i = Math.floor(p)
@@ -212,10 +212,10 @@ function meshFor(model, mode, ligand) {
       const d = unit(sub(b, a)),
         u = unit(cross(d, Math.abs(d[2]) > 0.9 ? [1, 0, 0] : [0, 0, 1])),
         v = cross(d, u)
-      ring(a, u, v, 0.27, 0.27, gold, false, 10)
-      ring(b, u, v, 0.27, 0.27, gold, true, 10)
+      ring(a, u, v, 0.27, 0.27, ligandColor, false, 10)
+      ring(b, u, v, 0.27, 0.27, ligandColor, true, 10)
     }
-    for (const a of model.atoms) sphere(a, 0.58, gold)
+    for (const a of model.atoms) sphere(a, 0.58, ligandColor)
   }
   return [new Float32Array(vertices), new Uint32Array(indices)]
 }

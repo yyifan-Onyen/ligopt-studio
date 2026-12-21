@@ -6,9 +6,9 @@ Explore a protein, review a completed LigOpt run and check how its assay data wa
 
 ## What you can do
 
-- **Workspace** shows the [1IEP](https://www.rcsb.org/structure/1IEP) crystal reference and compares a recorded ABL1 search with a second calculation. Toggle a series to isolate it. Select the verdict to inspect both baselines and seeds.
-- **New target** accepts a UniProt accession, a four-character PDB identifier or a local PDB text file. A UniProt lookup shows the species and linked structures. When a chain mapping is available, the viewer restricts its selection to the mapped chains. The viewer displays a Cα cartoon of the longest protein chain in the first model. Complete the self-reported checklist and download the project brief. A structure alone does not start a design job.
-- **Tool trace** separates the enabled tool set from recorded calls and lets you filter by workflow stage.
+- **Workspace** starts with an empty target field. Enter a UniProt accession or a four-character PDB identifier, or drop one local `.pdb` or `.ent` file up to 10 MB. UniProt lookups show the species and linked structures. The viewer displays a Cα cartoon of the longest protein chain in the first model, restricted to mapped chains when available. Complete the self-reported checklist and download the project brief. A structure alone does not start a design job.
+- **Try an example** opens the archived ABL1 run and its [1IEP](https://www.rcsb.org/structure/1IEP) crystal reference. Toggle a series to isolate it. Select the verdict to inspect both baselines and seeds. Typing `1IEP` yourself opens a fresh project without loading the example scores.
+- **Tool library** displays 17 illustrations. Hover or use keyboard focus for names. Select a picture for details. Search by English name, Chinese name or tool identifier. With a report open, **Tool trace** separates the enabled tool set from recorded calls and lets you filter by workflow stage.
 - **Data audit** shows counts and cross-split overlaps for the bound target when the original assay file was checked.
 - **Import run** reads a `ligopt-review-1` JSON file produced by the companion LigOpt CLI. [A sample report](assets/example.json) documents the format. The CLI and research archives are maintained separately.
 
@@ -35,8 +35,10 @@ python3 -m http.server 8080 --bind 127.0.0.1
 node --test tests/*.test.js
 ```
 
+For the optional browser regression check, run `python3 tests/workspace.py` with Python Playwright and Chromium available while the local server is running on port 8080. It uses a local fixture for the RCSB response.
+
 ## Sources
 
 The structure file is a reduced extract of [RCSB PDB 1IEP](https://doi.org/10.2210/pdb1IEP/pdb), including chain A alpha carbons, secondary structure annotations and the crystallographic STI ligand. It does not show a proposed molecule. The input protein corresponds to [UniProt P00520](https://www.uniprot.org/uniprotkb/P00520). The measured-data counts are derived from [ChEMBL CHEMBL3099](https://www.ebi.ac.uk/chembl/explore/target/CHEMBL3099). The computational example uses the [AutoDock Vina tutorial](https://autodock-vina.readthedocs.io/en/latest/docking_basic.html).
 
-[Lucide icon license](assets/lucide-license.txt) · [Inter font license](assets/inter-license.txt)
+[Lucide icon license](assets/lucide-license.txt) · [Inter font license](assets/inter-license.txt) · [Newsreader font license](assets/newsreader-license.txt) · [Generated illustrations and prompts](ARTWORK.md)

@@ -361,8 +361,8 @@ export function researchView({ t, esc, icon, download, open }) {
     } finally { submit.disabled=false }
   }
   function page() {
-    return `<section class="run-desk">
-      <div class="run-heading"><div><small id="run-meta"></small><h1 id="run-question"></h1></div>
+    return `<section class="run-desk" aria-label="${t("Research results","研究结果")}">
+      <div class="run-heading"><div><small id="run-meta"></small></div>
         <div class="actions">${button("ask-again",t("Follow up","补充问题"))}${button("get-log",t("Export trajectory","导出轨迹"),"dark")}${button("stop-review",t("Stop","停止"),"primary")}</div>
       </div>
       <div class="review-grid">
@@ -536,7 +536,6 @@ export function researchView({ t, esc, icon, download, open }) {
   }
   function renderState() {
     const row=events.at(-1), first=events[0], last=row.status!=="running"
-    $("#run-question").textContent=first.data.question
     const mode=first.data.requested_model ? t("Requested ","指定模型 ")+first.data.requested_model :
       events.find(r=>r.event==="model.completed")?.data.name || label("rule")
     $("#run-meta").textContent=[current.slice(0,8),mode,stamp(first.time),label(row.status)].join(" · ")

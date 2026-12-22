@@ -55,7 +55,7 @@ def check(url):
         assert "MK10_HUMAN" in page.inner_text("#inspect-event")
         page.wait_for_selector("#structure-panel canvas")
         assert page.locator("#structure-panel canvas").evaluate(
-            "(c) => c.getBoundingClientRect().top > document.querySelector('#run-question').getBoundingClientRect().bottom"
+            "(c) => c.getBoundingClientRect().top > document.querySelector('#run-meta').getBoundingClientRect().bottom"
         )
         page.select_option("#structure-panel select", "c0000")
         with page.expect_download() as saved:

@@ -69,6 +69,8 @@ def check_workflow(browser, hosted):
     page.click(launch)
     page.wait_for_selector("#review-outcome:visible")
     assert len(sent) == 1 and sent[0]["question"] == "What does the record show?"
+    assert sent[0]["question"] not in page.inner_text(".run-heading")
+    assert page.is_visible("#run-meta") and page.is_visible("#get-log")
     assert "criteria" not in sent[0]
     if hosted:
         assert set(sent[0]["structure"]) == {"atom_records", "chain_count"}

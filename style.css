@@ -3320,6 +3320,15 @@ dialog .paired-review h2 { display: none; }
 #run-plan { padding: 0; margin: 0 0 14px; list-style: none; font-size: 14px }
 #run-plan li { padding: 10px 0; display: flex; gap: 8px; align-items: baseline; border-bottom: 1px solid var(--border) }
 #run-plan b { color: var(--accent); min-width: 13px }
+#run-plan .bare, #inspect-event .bare { height: auto; min-height: 0; padding: 2px 0; text-align: left; white-space: normal; font-size: 14px; line-height: 1.4 }
+#run-plan .bare:hover { color: var(--accent) }
+.run-desk .attention, #run-plan .attention { color: #975023 }
+.review-claim { margin: 12px 0; padding: 15px 0 10px; border-top: 1px solid var(--border) }
+.review-claim strong { font-size: 14px; color: #287155 }
+#review-outcome .review-claim p { line-height: 1.6; font-size: 16px; max-width: 86ch }
+#review-outcome .bare { height: auto; padding: 4px 8px; min-height: 28px; font-size: 14px }
+#review-outcome details { margin: 14px 0; padding-top: 10px; border-top: 1px solid var(--border) }
+#inspect-event .bare + .bare { margin-left: 6px }
 #event-log, #inspect-event { max-height: min(65vh,780px); overflow: auto; scrollbar-width: thin }
 .activity-item { padding: 6px 0; border-top: 1px solid var(--border) }
 .activity-item .bare { display: grid; gap: 5px; padding: 10px; text-align: left; justify-content: start; width: 100%; height: auto; line-height: 1.45; white-space: normal; font-size: 14px; border-radius: 9px }

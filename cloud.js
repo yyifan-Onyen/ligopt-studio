@@ -86,7 +86,7 @@ function snapshot(events) {
 try {
   for(const saved of JSON.parse(sessionStorage.getItem(historyKey)||"[]")) {
     const id=saved?.run?.id
-    if(validID.test(id)&&Array.isArray(saved.events)&&saved.events.length&&saved.events.length<100 &&
+    if(validID.test(id)&&Array.isArray(saved.events)&&saved.events.length&&saved.events.length<=512 &&
        saved.events.every((r,i)=>r.seq===i+1&&r.run_id===id)) log.set(id,saved.events)
   }
 } catch { /* session storage may be disabled */ }
@@ -117,7 +117,13 @@ export function exportReview(id) { return snapshot(log.get(id)) }
 
 export async function submitReview(input,open) {
   const controller=new AbortController()
-  const timeout=setTimeout(()=>controller.abort("timeout"),75000)
+  // Each model turn can take time. Reset the idle timer on streamed activity.
+  let timeout
+  const arm=()=>{
+    clearTimeout(timeout)
+    timeout=setTimeout(()=>controller.abort("timeout"),95000)
+  }
+  arm()
   const events=[]
   let id
   try {
@@ -133,13 +139,13 @@ export async function submitReview(input,open) {
     while(true){
       const {value,done}=await reader.read()
       if(done) break
+      arm()
       pending+=value
-      if(pending.length>200000) throw Error("review_failed")
       let end
       while((end=pending.indexOf("\n"))!==-1){
         const row=JSON.parse(pending.slice(0,end))
         pending=pending.slice(end+1)
-        if(row.seq!==events.length+1||!validID.test(row.run_id)||events.length>=100||
+        if(row.seq!==events.length+1||!validID.test(row.run_id)||events.length>=511||
            (id?row.run_id!==id:row.event!=="task.created")) throw Error("review_failed")
         events.push(row)
         if(!id){
@@ -151,6 +157,7 @@ export async function submitReview(input,open) {
         persist()
         active.get(id)?.paint?.(events,row.status==="running"?"live":"done")
       }
+      if(pending.length>200000) throw Error("review_failed")
     }
     if(!id||pending.trim()||events.at(-1).status==="running") throw Error("review_failed")
   } catch(e) {
@@ -166,6 +173,7 @@ export async function submitReview(input,open) {
     }
   } finally {
     clearTimeout(timeout)
+    controller.abort()
     active.delete(id)
   }
 }

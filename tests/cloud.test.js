@@ -28,3 +28,38 @@ test("The public replay includes only a projected public metadata run",()=>{
   assert.equal(data.events[finding.evidence-1].data.observation.record.accession,"P00520")
   assert.equal(data.training_approved,false)
 })
+
+test("Multi-turn streams preserve event references in export and replay without extra POSTs",async t=>{
+  const {submitReview,observeReview,exportReview}=await import("../cloud.js")
+  const id="e".repeat(32)
+  const rows=["task.created","plan.created","tool.completed","plan.revised","tool.completed","report.generated","task.partial"].map((event,i)=>({
+    event,run_id:id,seq:i+1,status:i===6?"partial":"running",
+    data:[{question:"论文证据"}, {steps:["identity_lookup"]}, {}, {observed:[3]}, {}, {observed:[3,5]}, {assessment:[{support:"limited",evidence:[3,5]}]}][i]
+  }))
+  const raw=new TextEncoder().encode(rows.map(r=>JSON.stringify(r)+"\n").join(""))
+  let count=0
+  t.mock.method(globalThis,"fetch",async()=>{
+    count++
+    return new Response(new ReadableStream({start(c){
+      for(let i=0;i<raw.length;i+=7)c.enqueue(raw.slice(i,i+7))
+      c.close()
+    }}))
+  })
+  const seen=[]
+  await submitReview({question:"论文证据"},key=>observeReview(key,(events,mode)=>seen.push([events.length,mode])))
+  assert.deepEqual(seen.at(-1),[7,"done"])
+  assert.deepEqual(exportReview(id).events,rows)
+  observeReview(id,(events,mode)=>assert.equal(mode,"replay"))
+  assert.equal(count,1)
+})
+
+test("A broken stream cannot stand in for an assessment",async t=>{
+  const {submitReview,exportReview}=await import("../cloud.js")
+  const id="d".repeat(32)
+  const opened={event:"task.created",status:"running",run_id:id,seq:1,data:{}}
+  t.mock.method(globalThis,"fetch",async()=>new Response(JSON.stringify(opened)+"\n"))
+  await submitReview({question:"Check a citation"},()=>{})
+  const last=exportReview(id).events.at(-1)
+  assert.equal(last.status,"interrupted")
+  assert.equal(last.data.reason,"stream_lost")
+})

@@ -14,16 +14,41 @@ const purposes = {
   table_audit:"检查缺失值和不同划分中重复出现的编号。",
   structure_inventory:"统计 PDB 文件中的原子记录和链。",
   pubmed:"核对 PubMed 题录和 PMID。",
+  pubmed_abstract:"按 PMID 读取 PubMed 收录的论文摘要。",
+  europe_pmc:"通过 Europe PMC 核对论文编号并读取摘要。",
+  crossref:"通过 Crossref 核对 DOI、出版信息和更新记录。",
+  citation_compare:"比较不同数据库中的论文编号，识别重复收录。",
   "semantic-scholar":"核对 Semantic Scholar 返回的 PMID。",
 }
 const units = {
   browser:["Browser","浏览器"], identity_lookup:["Check public record","核对公开记录"],
   "review.started":["GPT-5.5 is planning checks","GPT-5.5 正在规划核查"],
+  "review.reassessing":["GPT-5.5 is reviewing the results","GPT-5.5 正在复核查询结果"],
+  "report.started":["GPT-5.5 is assessing the evidence","GPT-5.5 正在评估证据"],
+  "report.generated":["Evidence assessment","证据评估"],
+  partial:["Partial evidence","证据尚不完整"],
+  supported:["Supported","有证据支持"], limited:["Limited evidence","支持有限"], unresolved:["Unresolved","尚无定论"],
+  pubmed_abstract:["PubMed abstract","PubMed 摘要"], europe_pmc:["Europe PMC article","Europe PMC 论文"],
+  crossref:["Crossref DOI","Crossref 出版信息"], citation_compare:["Compare citations","核对重复文献"],
+  abstract_found:["The index returned an abstract.","已取得数据库收录的摘要。"],
+  abstract_missing:["This record has no abstract.","本条记录未提供摘要。"],
+  doi_found:["The publisher metadata matches the DOI.","出版题录与 DOI 一致。"],
+  same_citation:["Matching publication identifiers refer to one study.","多处题录指向同一篇论文。"],
+  different_citations:["The publication identifiers differ. Check attribution.","论文编号不同，请核对引用归属。"],
+  no_common_id:["The records have no shared type of identifier.","这些记录缺少可对照的同类编号。"],
+  incomplete_sources:["Some source requests failed. Inspect the individual calls below.","部分来源查询失败，详见下方的调用记录。"],
+  materials_required:["Include a PDB ID, UniProt accession, PMID, DOI or file to review.","请提供 PDB 编号、UniProt 编号、PMID、DOI 或待核查文件。"],
+  review_scope:["Ask about a public record, a published finding or file statistics. Include a record ID or attach a file.","可核查公开记录、论文结论和文件统计。请附上记录编号或文件。"],
+  abstract_unavailable:["No abstract was retrieved. The available records cannot answer every experimental question.","未取得论文摘要，现有记录无法回答全部实验问题。"],
+  model_incomplete:["The model did not complete its response.","模型未能完成本轮回答。"],
+  model_timeout:["The model request timed out.","模型请求超时。"],
+  invalid_action:["The proposed check could not be verified.","模型提出的检查不在可执行范围内。"],
+  invalid_evidence:["The report cited an unverified event and was withheld.","报告引用了未核实的事件，已停止展示。"],
   public_record_found:["The returned public record matches the identifier.","返回的公开记录与编号一致。"],
   no_shared_ids:["No shared ID found in the reported groups.","上报的分组统计未见跨组重复编号。"],
   public_pmid_required:["Enter a PMID under research materials.","请在研究材料中填写 PMID。"],
   provider_failed:["The database did not return a verified record.","数据库未返回可核实的记录。"],
-  review_limit:["Review limit reached. Try later. Up to 2 per minute and 5 per UTC day per network, 30 total per day.","核查额度已用完，请稍后再试。每个来源每分钟 2 次、每天 5 次，全站每天 30 次，按 UTC 计。"],
+  review_limit:["Review limit reached. Try later. Up to 2 starts per minute per network and 30 per UTC day across the site.","请稍后再试。每个来源每分钟最多开始 2 个任务，全站每天共 30 个任务，按 UTC 计。"],
   service_unavailable:["Review service unavailable. Please try later.","核查服务暂不可用，请稍后再试。"],
   invalid_request:["Check the public ID, PMID and question. Do not include credentials.","请核对公开编号、PMID 和问题。请勿填写密钥。"],
   review_failed:["The review could not finish. Please try later.","本次核查未完成，请稍后再试。"],
@@ -80,14 +105,14 @@ const units = {
   identity_conflict:["The ID and archive disagree. No link was made.","编号和归档不符，未关联。"],
   table_missing:["Attach a CSV table to check its contents.","请上传 CSV 表格以检查内容。"],
   identifier_missing:["Provide a record ID or PDB file.","请提供编号或 PDB 文件。"],
-  experimental_evidence_required:["A computational record cannot establish experimental activity.","计算记录无法证明实验活性，需另行核实实验数据。"],
+  experimental_evidence_required:["The available record alone does not establish functional activity.","仅凭当前记录无法确认功能活性。"],
   pmid_required:["Enter a PMID and select a provider to request a citation.","如需查询题录，请填写 PMID 并选择文献服务。"],
   context_only:["Binder and ligand labels were recorded as context only.","Binder 和 Ligand 名称仅作为研究背景记录。"],
   scope_required:["Specify a record, archived result, citation or dataset to review.","请说明要核查的记录、历史结果、文献或数据集。"],
   constraints_for_review:["Review free-text constraints manually. Only offline restrictions are enforced automatically.","文字约束需人工核对，当前只自动执行离线限制。"],
   offline:["External lookup skipped under the offline restriction.","按离线要求跳过外部查询。"],
-  rate_limited:["Provider rate limit reached. No citation was returned.","文献服务限流，未返回题录。"],
-  not_found:["No matching citation.","无匹配题录。"], verification_failed:["The saved data failed verification.","归档数据校验失败。"],
+  rate_limited:["The provider rate limit was reached.","上游服务已限流。"],
+  not_found:["No matching record.","无匹配记录。"], verification_failed:["The saved data failed verification.","归档数据校验失败。"],
   invalid_csv:["Invalid CSV or row limit exceeded.","CSV 格式有误或行数超限。"],
   invalid_pdb:["No readable atom records.","未读取到有效原子记录。"],
   review_missing:["The saved run lacks a repeat check.","归档缺少复核记录。"],
@@ -101,7 +126,7 @@ export function researchView({ t, esc, icon, download, open }) {
   const json = value => `<pre>${esc(JSON.stringify(value,null,2))}</pre>`
   const button = (id,text,cls="bare") => `<button type="button" id="${id}" class="${cls}">${text}</button>`
   let pending = {}, stream, controller, handle, token = 0, current = "", info = null, preview
-  let events = [], focus = null, timer, unsubscribe
+  let events = [], focus = null, timer, unsubscribe, replay=false
   const dispose = () => {
     token++
     clearTimeout(timer)
@@ -115,7 +140,7 @@ export function researchView({ t, esc, icon, download, open }) {
   function composer() {
     return `<div class="ask-wrap">
       <h1>${t("Ask a <em>research</em><br>question", "从<em>科研问题</em>开始")}</h1>
-      <p>${hosted?t("Verify a protein ID, check a citation or audit a dataset.","核对蛋白编号、查阅文献题录，或检查数据集。"):t("Review a saved run, check a dataset or trace a source.", "核查历史结果、审查数据，或追溯资料来源。")}</p>
+      <p>${hosted?t("Trace a PDB record to its paper, assess published evidence or audit a dataset.","从 PDB 记录追溯原始论文、评估已有证据，或核查数据集。"):t("Review a saved run, check a dataset or trace a source.", "核查历史结果、审查数据，或追溯资料来源。")}</p>
       <form id="ask" class="ask">
         <textarea name="question" aria-label="${t("Question","研究问题")}" placeholder="${t("What does the evidence support?", "你想了解什么？")}" rows="3" maxlength="2400" required></textarea>
         <details id="materials"><summary>${t("Add research materials","添加研究材料")}</summary>
@@ -172,8 +197,9 @@ export function researchView({ t, esc, icon, download, open }) {
       }
     }
     if(hosted) {
-      fields.question.maxLength=1200
-      fields.constraints.maxLength=400
+      fields.question.maxLength=4800
+      fields.constraints.maxLength=1200
+      fields.question.placeholder=t("Ask about a public record. Include a PDB ID, UniProt accession, PMID or DOI.","请输入科研问题，可直接写入 PDB 编号、UniProt 编号、PMID 或 DOI。")
       fields.target.maxLength=10
       fields.target.placeholder="P00520 / 1IEP"
       fields.pmid.placeholder="PubMed"
@@ -181,10 +207,22 @@ export function researchView({ t, esc, icon, download, open }) {
         fields[k].disabled=true
         fields[k].closest("label").hidden=true
       }
-      $("#materials small").textContent=t("Only counts leave this browser for CSV and PDB files. Public identifiers may be sent to UniProt, RCSB or PubMed. Session history stays in this tab.","CSV 和 PDB 只发送统计值。公开编号可能发送至 UniProt、RCSB 或 PubMed。核查历史仅保存在本标签页。")
+      $("#materials small").textContent=t("Only counts leave this browser for CSV and PDB files. Public IDs may go to UniProt, RCSB, PubMed, Europe PMC or Crossref. History stays in this tab.","CSV 和 PDB 只发送统计值。公开编号可能发送至 UniProt、RCSB、PubMed、Europe PMC 或 Crossref。历史仅保存在本标签页。")
       $("#ask-model").hidden=$("#agent-note").hidden=false
       $("#ask-model small").textContent=t("No API key needed","无需自备密钥")
-      $("#agent-note").textContent=t("Questions and constraints go to GPT-5.5. Use public information only. Files stay in your browser.","问题和约束会发送给 GPT-5.5，请仅填写公开信息。附件原文留在浏览器。")
+      $("#agent-note").textContent=t("GPT-5.5 reviews your question, constraints and returned evidence over multiple turns. Use public data only. Files stay in your browser.","GPT-5.5 将分轮读取问题、约束和核查结果。请仅填写公开信息，附件原文留在浏览器。")
+      const example=document.createElement("button")
+      example.type="button"
+      example.className="bare"
+      example.id="ask-evidence"
+      example.textContent=t("Try 3K1K","试用 3K1K")
+      example.onclick=()=>{
+        fields.target.value=fields.pmid.value=""
+        fields.question.value=t("What evidence do PDB 3K1K and its primary paper provide for direct GFP binding and a change in fluorescence? Do they establish suitability for quantitative detection?","请结合 PDB 3K1K 及其原始论文，评估 GFP 与纳米抗体直接结合和荧光变化的证据。现有证据足以支持定量检测吗？")
+        fields.question.dispatchEvent(new Event("input",{bubbles:true}))
+        fields.question.focus()
+      }
+      $("#ask-identity").before(example)
       $("#ask-example").textContent=t("View a saved review","查看核查回放")
       $("#ask-example").onclick=()=>{location.hash="#research/public"}
       $("#ask-identity").onclick=()=>{
@@ -265,6 +303,7 @@ export function researchView({ t, esc, icon, download, open }) {
   }
   function entryName(row) {
     const data=row.data
+    if(row.event==="plan.revised"&&!data.steps?.length&&data.round) return t("Ready to assess the evidence","准备评估已有证据")
     if (row.event.startsWith("task.") && row.seq>1) return label(row.status)
     if (row.event==="stage.started") return label(row.stage)
     if (row.event==="policy.decision") return label(row.event)+" · "+label(data.decision)
@@ -282,8 +321,12 @@ export function researchView({ t, esc, icon, download, open }) {
     const action=events.find(r=>r.seq===row.parent)
     const decision=events.find(r=>r.data.evidence===row.seq && r.event==="decision.recorded")
     const details=(name,body)=>`<h3>${name}</h3>${body}`
-    const pairs = d => `<dl>${Object.entries(d).map(([k,v])=>`<div><dt>${esc(k)}</dt><dd>${esc(Array.isArray(v)?v.join(", "):v)}</dd></div>`).join("")}</dl>`
+    const pairs = d => `<dl>${Object.entries(d).map(([k,v])=>`<div><dt>${esc(k)}</dt><dd>${esc(Array.isArray(v)?v.map(x=>typeof x==="object"?JSON.stringify(x):x).join(", "):v)}</dd></div>`).join("")}</dl>`
     let output=""
+    if(data.registry) output+=details(t("Connected tools","已接入的工具")+" · "+data.registry.length,data.registry.map(k=>esc(label(k))).join(" · "))
+    if(data.actions&&data.available) output+=details(t("Available this round","本轮可选工具"),data.available.map(k=>esc(label(k))).join(" · ")||t("No matching inputs","没有匹配的输入"))
+    if(data.observed?.length) output+=details(t("Results sent to GPT-5.5","提交给 GPT-5.5 的结果"),data.observed.map(evidenceLink).join(" "))
+    if(row.actor==="model"&&data.round) output+=details(t("Selected checks","模型选择的检查"),data.steps.map(k=>esc(label(k))).join(" · ")||t("No further checks","无需继续检查"))
     if (data.tool) {
       const purpose = data.purpose || action?.data.purpose
       const ref = toolInfo(data.tool)
@@ -292,7 +335,11 @@ export function researchView({ t, esc, icon, download, open }) {
       output+=`<code>${esc(data.tool)}</code>${note?`<p>${esc(note)}</p>`:""}`
     }
     if(value?.record) {
-      output+=details(t("Database record","数据库记录"),pairs(value.record))
+      const {abstract,abstract_truncated,...record}=value.record
+      output+=details(t("Database record","数据库记录"),pairs(record))
+      if(abstract) output+=details(t("Indexed abstract","收录摘要"),`<p>${esc(abstract)}${abstract_truncated?"…":""}</p>`)
+      const href=value.provenance?.[0]?.url
+      if(/^https:\/\/(?:data\.rcsb\.org|rest\.uniprot\.org|eutils\.ncbi\.nlm\.nih\.gov|www\.ebi\.ac\.uk|api\.crossref\.org)\//.test(href)) output+=`<a href="${esc(href)}" class="accent" target="_blank" rel="noopener noreferrer">${t("Open original record","打开原始记录")}</a>`
       output+=details(t("Source","资料来源"),pairs({source:value.source,retrieved_at:value.retrieved_at,
         url:value.provenance[0]?.url,sha256:value.snapshot_sha256||value.response_sha256}))
     } else if (value?.archive) {
@@ -304,9 +351,12 @@ export function researchView({ t, esc, icon, download, open }) {
       output+=`<a class="bare accent" href="#design/${esc(value.archive)}">${t("Open full saved result","查看完整历史结果")} ↗</a>`
     } else if (value) output+=details(t("Observation","观察结果"),json(value))
     if (action?.data.input) output+=details(t("Input","输入参数"),json(action.data.input))
+    if (action?.data.source_event>1) output+=details(t("Identifier source","编号来源"),evidenceLink(action.data.source_event))
+    const next=events.find(r=>r.seq>row.seq&&r.actor==="model"&&r.data.observed?.includes(row.seq))
+    if(next)output+=details(t("Used in","后续使用"),`<button class="bare accent" data-jump="${next.seq}">#${next.seq} ${esc(entryName(next))}</button>`)
     if (decision) output+=details(t("Decision","判断"),`<button class="bare accent" data-jump="${decision.seq}">#${decision.seq} ${esc(label(decision.data.verdict))}</button>`)
     if (row.parent) output+=`<button class="bare accent" data-jump="${row.parent}">← ${t("Source event","来源事件")} #${row.parent}</button>`
-    $("#inspect-event").innerHTML=`<small>#${row.seq} · ${esc(actorLabel(row.actor))} · ${esc(label(row.origin))}</small>
+    $("#inspect-event").innerHTML=`<small>#${row.seq} · ${esc(actorLabel(row.actor))} · ${esc(label(replay?"replay":row.origin))}</small>
       <h3>${esc(entryName(row))}</h3>${output}
       <details ${!value?"open":""}><summary>${t("Recorded event","原始事件")}</summary>${json(row)}</details>`
   }
@@ -358,37 +408,94 @@ export function researchView({ t, esc, icon, download, open }) {
     if(v.atom_records) return [v.atom_records+t(" atom records"," 条原子记录"),(v.chain_count??v.chains?.length??0)+t(" chains"," 条链"),result].join(" · ")
     return result
   }
+  function showRounds(row) {
+    const items=[]
+    const step=(name,mark,seq)=>items.push('<li><b class="'+(mark==="!"||mark==="?"?"attention":"")+'">'+mark+'</b>'+
+      (seq?'<button type="button" class="bare" data-jump="'+seq+'">'+esc(name)+'</button>':esc(name))+'</li>')
+    const mark=done=>done?"✓":row.status==="running"?"●":"!"
+    step(label("understand"),mark(events.some(r=>r.event==="plan.created")),1)
+    for(const entry of events) {
+      if(!["review.started","review.reassessing"].includes(entry.event)) continue
+      const n=entry.data.round
+      const plan=events.find(r=>r.actor==="model"&&r.stage==="plan"&&r.data.round===n)
+      step(t("Round ","第 ")+n+t(" · "," 轮 · ")+(n===1?label("plan"):t("Reassess","复核结果")),mark(plan),plan?.seq||entry.seq)
+      if(!plan) continue
+      const starts=events.filter(r=>r.parent===plan.seq&&r.event==="tool.started")
+      plan.data.steps.forEach((tool,i)=>{
+        const start=starts[i]
+        const result=start&&events.find(r=>r.parent===start.seq&&r.event.startsWith("tool."))
+        step(label(tool),!start?"·":result?.event==="tool.failed"?"!":mark(result),result?.seq||start?.seq)
+      })
+    }
+    const done=events.find(r=>r.event==="report.generated")
+    step(label("report"),row.status==="partial"||row.status==="needs_input"?"?":
+      done?"✓":row.stage==="report"?mark(false):"·",done?.seq)
+    $("#run-plan").innerHTML=items.join("")
+    const calls=events.filter(r=>r.actor==="model"&&r.data.resolved_model)
+    const sum=field=>calls.reduce((n,r)=>n+(r.data.usage?.[field]||0),0)
+    const actions=events.filter(r=>r.event==="tool.started").length
+    $("#review-sources").innerHTML='<h3>GPT-5.5</h3><small>'+
+      [esc(calls.at(-1)?.data.resolved_model),calls.length+t(" model responses"," 次模型返回")+" · "+actions+t(" tool calls"," 次工具调用"),
+        sum("input_tokens")?t("Tokens in / out","输入 / 输出 token")+" · "+sum("input_tokens")+" / "+sum("output_tokens"):""
+      ].filter(Boolean).join("<br>")+"</small>"
+  }
+  function evidenceLink(n) {
+    if(!Number.isInteger(n)||!events[n-1]) return ""
+    return '<button class="bare accent" data-jump="'+n+'">'+t("Evidence","证据")+" #"+n+"</button>"
+  }
+  function evidenceReport(row) {
+    const {assessment=[],report_event,findings=[],gaps=[],reason}=row.data
+    const title=assessment.length?t("Evidence assessment","证据评估"):t("Review status","核查状态")
+    const generated=events[report_event-1]?.event==="report.generated"
+    const sourceList=findings.map(f=>{
+      const source=events[f.evidence-1]
+      const title=source?.event==="tool.failed"?label(f.verdict):verdict(f)
+      return '<p><strong>'+esc(label(f.tool))+'</strong> · '+esc(title)+' '+evidenceLink(f.evidence)+'</p>'
+    }).join("")
+    return '<h2>'+title+' · '+esc(label(row.status))+'</h2>'+
+      (generated&&assessment.length?'<small>GPT-5.5 · '+t("Based on the records below","基于下方记录")+'</small>':"")+
+      assessment.map(c=>'<div class="review-claim"><strong class="'+(c.support==="supported"?"":"attention")+'">'+
+        esc(label(c.support))+'</strong><p>'+esc(c.conclusion)+'</p>'+c.evidence.map(evidenceLink).join(" ")+'</div>').join("")+
+      (reason?'<p>'+esc(label(reason))+'</p>':"")+
+      gaps.map(g=>'<p>'+esc(label(g))+'</p>').join("")+
+      (findings.length?'<details open><summary>'+t("Source records and checks","来源与核查记录")+' · '+findings.length+'</summary>'+sourceList+'</details>':"")+
+      '<small>'+t("A review of retrieved records only. No new experiments or training approval.","仅评估本次取得的记录。未进行新实验，未获训练授权。")+'</small>'
+  }
   function renderState() {
     const row=events.at(-1), first=events[0], last=row.status!=="running"
-    const plan=events.findLast(r=>r.event==="plan.created"||r.event==="plan.revised")
-    const visited=[...new Set(events.map(r=>r.stage))]
-    const stages=plan?["understand","plan",...plan.data.steps,"report"]:visited
-    $("#run-plan").innerHTML=stages.map(s=>{
-      const failed=events.some(r=>r.stage===s && r.event==="tool.failed")
-      const status=failed || (s===row.stage && ["failed","cancelled","interrupted"].includes(row.status)) ? "!" :
-        row.stage===s && !last?"●":visited.includes(s)?"✓":"·"
-      return `<li><b>${status}</b> ${esc(label(s))}</li>`
-    }).join("")
     $("#run-question").textContent=first.data.question
     const mode=first.data.requested_model ? t("Requested ","指定模型 ")+first.data.requested_model :
       events.find(r=>r.event==="model.completed")?.data.name || label("rule")
     $("#run-meta").textContent=[current.slice(0,8),mode,stamp(first.time),label(row.status)].join(" · ")
     $("#stop-review").hidden=!!first.data.workflow || last
     $("#ask-again").hidden=!last
-    const sources=new Set(events.filter(r=>r.event.startsWith("tool.")).map(r=>r.origin))
-    $("#review-sources").innerHTML=`<small>${[...sources].map(x=>esc(label(x))).join(" · ")}</small>`
-    const agent=events.find(r=>r.event==="agent.completed")?.data
-    if(agent) {
-      const auth=events.find(r=>r.event==="agent.started")?.data.authentication
-      $("#review-sources").innerHTML+=`<h3>${esc(agent.model)} · ${auth==="api_key"?"API":"ChatGPT"}</h3>
-        <small>${esc(agent.calls)} ${t("MCP calls including plan and submission","次 MCP 调用，含规划和提交")}</small>
-        ${agent.usage?.input_tokens!=null?`<br><small>${t("Tokens in / out","输入 / 输出 token")} · ${esc(agent.usage.input_tokens)} / ${esc(agent.usage.output_tokens)}</small>`:""}`
+    if(first.data.review_version===2) showRounds(row)
+    else {
+      const plan=events.findLast(r=>r.event==="plan.created"||r.event==="plan.revised")
+      const visited=[...new Set(events.map(r=>r.stage))]
+      const stages=plan?["understand","plan",...plan.data.steps,"report"]:visited
+      $("#run-plan").innerHTML=stages.map(s=>{
+        const failed=events.some(r=>r.stage===s && r.event==="tool.failed")
+        const status=failed || (s===row.stage && ["failed","cancelled","interrupted"].includes(row.status)) ? "!" :
+          row.stage===s && !last?"●":visited.includes(s)?"✓":"·"
+        return `<li><b>${status}</b> ${esc(label(s))}</li>`
+      }).join("")
+      const sources=new Set(events.filter(r=>r.event.startsWith("tool.")).map(r=>r.origin))
+      $("#review-sources").innerHTML=`<small>${[...sources].map(x=>esc(label(x))).join(" · ")}</small>`
+      const agent=events.find(r=>r.event==="agent.completed")?.data
+      if(agent) {
+        const auth=events.find(r=>r.event==="agent.started")?.data.authentication
+        $("#review-sources").innerHTML+=`<h3>${esc(agent.model)} · ${auth==="api_key"?"API":"ChatGPT"}</h3>
+          <small>${esc(agent.calls)} ${t("MCP calls including plan and submission","次 MCP 调用，含规划和提交")}</small>
+          ${agent.usage?.input_tokens!=null?`<br><small>${t("Tokens in / out","输入 / 输出 token")} · ${esc(agent.usage.input_tokens)} / ${esc(agent.usage.output_tokens)}</small>`:""}`
+      }
+      const cloudPlan=plan?.data.resolved_model
+      if(cloudPlan) $("#review-sources").innerHTML+=`<h3>GPT-5.5</h3><small>${esc(cloudPlan)} · ${t("Model plan","模型规划")}</small>`
     }
-    const cloudPlan=plan?.data.resolved_model
-    if(cloudPlan) $("#review-sources").innerHTML+=`<h3>GPT-5.5</h3><small>${esc(cloudPlan)} · ${t("Model plan","模型规划")}</small>`
     if (!last) return
     const panel=$("#review-outcome")
     panel.hidden=false
+    if(first.data.review_version===2){panel.innerHTML=evidenceReport(row);return}
     const findings=row.data.findings||[], gaps=row.data.gaps||[]
     panel.innerHTML=`<h2>${t("Final report","最终报告")} · ${esc(label(row.status))}</h2>
       ${findings.map(f=>`<p>${esc(verdict(f))} <button class="bare accent" data-jump="${f.evidence}">${t("Evidence","证据")} #${f.evidence}</button></p>`).join("")}
@@ -404,10 +511,11 @@ export function researchView({ t, esc, icon, download, open }) {
     const body=$("#event-log")
     const stick=body.scrollHeight-body.scrollTop-body.clientHeight<50
     const detail=row.data.objective || row.data.reason
+    const round=row.data.round?t("Round ","第 ")+row.data.round+t(""," 轮")+" · ":""
     const item=document.createElement("div")
     item.className="activity-item"
-    item.innerHTML=`<button class="bare" data-seq="${row.seq}"><small>#${row.seq} · ${stamp(row.time)} · ${esc(actorLabel(row.actor))}${row.origin!=="live"?" · "+esc(label(row.origin)):""}</small>
-      <strong>${esc(entryName(row))}${detail?" · "+esc(label(detail)):""}</strong></button>
+    item.innerHTML=`<button class="bare" data-seq="${row.seq}"><small>#${row.seq} · ${stamp(row.time)} · ${esc(actorLabel(row.actor))}${replay?" · "+esc(label("replay")):row.origin!=="live"?" · "+esc(label(row.origin)):""}</small>
+      <strong>${esc(round)}${esc(entryName(row))}${detail?" · "+esc(label(detail)):""}</strong></button>
       ${row.event.startsWith("tool.")?`<details><summary>${esc(row.data.tool)}${row.data.elapsed_ms!=null?" · "+row.data.elapsed_ms+" ms":""}</summary>${json(row.data)}</details>`:""}`
     body.append(item)
     if(stick && !focus) body.scrollTop=body.scrollHeight
@@ -421,6 +529,7 @@ export function researchView({ t, esc, icon, download, open }) {
     controller=new AbortController()
     const status=$("#stream-state")
     const sample=id==="public"
+    replay=sample
     if(!local && !hosted && !sample) {
       status.textContent=t("This review is unavailable here.","此处无法访问该任务。")
       for(const el of document.querySelectorAll(".run-heading .actions button")) el.hidden=true
@@ -434,6 +543,7 @@ export function researchView({ t, esc, icon, download, open }) {
       const n=Number(btn.dataset.seq||btn.dataset.jump)
       inspector(events[n-1])
       if(btn.dataset.jump) $(`[data-seq="${n}"]`).scrollIntoView({block:"nearest"})
+      $("#inspect-event").scrollTop=0
       if(innerWidth<880) $("#inspect-event").scrollIntoView({block:"start"})
     }
     $("#get-log").onclick=async()=>{
@@ -477,6 +587,7 @@ export function researchView({ t, esc, icon, download, open }) {
         $("#stop-review").textContent=t("Stop receiving","停止接收")
         unsubscribe=observeReview(id,(rows,state)=>{
           if(generation!==token) return
+          replay=state==="replay"
           rows.slice(events.length).forEach(row=>append(row,generation))
           paint()
           status.textContent=state==="replay"?t("Saved replay","历史回放"):state==="done"?t("Stream complete","事件已同步"):label(state)

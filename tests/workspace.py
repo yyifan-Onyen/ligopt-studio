@@ -21,6 +21,14 @@ def check_workspace():
             body=sample, content_type="text/plain", headers={"Access-Control-Allow-Origin": "*"}
         ))
         page.goto("http://127.0.0.1:8080/")
+        def check_navigation():
+            assert page.locator("nav [data-act]").evaluate_all(
+                "(items) => items.map(item => item.dataset.act)"
+            ) == ["home", "design", "tools"]
+            assert not page.locator('[data-act="data"]').count()
+            assert not any(text in page.inner_text("body") for text in ("Data audit", "数据审查", "Audit data"))
+
+        check_navigation()
         assert page.input_value("#pdb") == ""
         assert not page.locator("canvas, .score").count()
         groups = page.locator(".overview-groups .tool-group")
@@ -57,6 +65,7 @@ def check_workspace():
         page.click('[data-source="both"]')
         page.fill("#query", "protenix-v2")
         page.click('[data-act="lang"]')
+        check_navigation()
         assert page.input_value("#query") == "protenix-v2"
         assert page.locator(".reference-card").count() == 1
         page.click(".reference-card")
@@ -88,6 +97,7 @@ def check_workspace():
         page.click('[data-act="new"]')
         page.click('[data-act="demo"]')
         page.wait_for_selector(".score")
+        check_navigation()
         assert "Demo replay" in page.inner_text("main")
         page.click('.stages [data-stage="4"]')
         assert page.locator(".tool").get_attribute("data-key") == "search_assay_evidence"
@@ -131,6 +141,9 @@ def check_workspace():
         assert page.locator(".match-option").count() == 2
         page.locator(".match-option").first.click()
         page.wait_for_selector(".case-review")
+        check_navigation()
+        assert "Train / validation / test" not in page.inner_text(".case-review")
+        assert "Cross-split overlap" not in page.inner_text(".case-review")
         assert "Both checks must pass" in page.inner_text(".case-review")
         with page.expect_download() as download:
             page.click('[data-act="export"]')

@@ -103,13 +103,13 @@ export function projectView({ t, esc, icon, button, picture, checks, rows }) {
       ),
       call_errors: t("Review the failed tool calls in the timeline.", "查阅时间线中出错的调用。"),
       split_audit: t(
-        "No split audit is attached. Include the original split CSV in the archive review.",
-        "没有数据划分审查结果。请在本地审查时提供原始划分 CSV。",
+        "The archive is missing the original split information.",
+        "归档缺少原始数据划分信息。",
       ),
       incomplete_split: t("At least one dataset split is empty.", "至少一个数据集划分为空。"),
       overlap: t(
-        "Cross-split overlap was detected. Inspect the data audit.",
-        "发现跨集合重复，请查看数据审查。",
+        "The archive reports shared records across splits. Check the source files.",
+        "归档报告了跨集合重复记录，请核对源文件。",
       ),
       sources: t("Document source records and versions.", "记录数据来源和版本。"),
       rights: t("Confirm permissions for the intended use.", "核实数据使用许可。"),
@@ -243,21 +243,9 @@ export function projectView({ t, esc, icon, button, picture, checks, rows }) {
               [r.review?.trials ? t("Lowest repeat Δ", "最小复核 Δ") : t("Repeat Δ", "复核 Δ"), r.review ? difference(r.review).toFixed(3) + " kcal/mol" : "—"],
             ],
           )}${button("scores", "table-2", t("Score table", "评分表"), "bare accent")}</section>
-    <section class="card pad"><h2>${t("Data quality", "数据质量")}</h2>${rows([
+    <section class="card pad"><h2>${t("Evidence and provenance", "证据与来源")}</h2>${rows([
       [t("Retrieved records", "检索命中"), r.evidence.hits],
       [t("Errors in the trace", "调用错误"), r.calls.filter((c) => c.error).length],
-      [
-        t("Train / validation / test", "训练 / 验证 / 测试"),
-        r.dataset ? Object.values(r.dataset.counts).join(" / ") : t("Not audited", "未审查"),
-      ],
-      [
-        t("Cross-split overlap", "跨集合重复"),
-        r.dataset
-          ? Object.values(r.dataset.overlaps).some(Boolean)
-            ? t("Detected", "有")
-            : t("None detected", "未发现")
-          : t("Unknown", "未知"),
-      ],
       [
         t("Reuse permission", "使用许可"),
         b.rights ? t("Self-reported", "用户已确认") : t("Unconfirmed", "未确认"),
@@ -266,7 +254,7 @@ export function projectView({ t, esc, icon, button, picture, checks, rows }) {
         t("Reviewed examples", "已审样本"),
         b.examples ? t("Self-reported", "用户已确认") : t("Unconfirmed", "未确认"),
       ],
-    ])}${button("data", "database", t("View data audit", "查看数据审查"), "bare accent")}</section></div>`
+    ])}</section></div>`
         : ""
     }
     ${Object.keys(proof).length ? `<section class="card pad proofs"><h2>${t("File fingerprints", "文件指纹")} · SHA-256</h2><p class="sub">${t("Compare with original files. Imported digests do not authenticate the source.", "可与原文件比对，导入的摘要本身不能证明来源。")}</p>${rows(Object.entries(proof).map(([k, v]) => [esc(k), esc(v)]))}</section>` : ""}

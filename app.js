@@ -39,7 +39,6 @@ const link = (href, s) =>
   `<a href="${href}" target="_blank" rel="noopener noreferrer">${s}${icon("external-link", 14)}</a>`
 const value = (x) => x.toFixed(3).replace("-", "−")
 const delta = (x) => (x > 0 ? "+" : "") + value(x)
-const sum = (o) => Object.values(o).reduce((a, b) => a + b, 0)
 const tally = (arr) => new Set(arr).size
 let demo = null,
   report = null,
@@ -109,7 +108,6 @@ function top() {
       ["home", "layout-dashboard", t("Workspace", "工作台")],
       ["design", "flask-conical", t("Design", "配体设计")],
       ["tools", "shapes", report ? t("Tool trace", "工具记录") : t("Tool library", "工具库")],
-      ["data", "database", t("Data audit", "数据审查")],
     ]
       .map(([key, id, label]) =>
         button(key, id, label, tab === key ? "active" : "", tab === key ? 'aria-current="page"' : ""),
@@ -641,9 +639,8 @@ function overview() {
    ],
  ])}
  </section><section class="card pad">
- <div class="head"><h2>${icon("library-big", 20)}${t("Assay evidence", "测定证据")}</h2>${button("data", "database", t("Audit data", "审查数据"), "bare accent")}</div>
+ <div class="head"><h2>${icon("library-big", 20)}${t("Assay evidence", "测定证据")}</h2></div>
  ${rows([
-   [t("Training records", "训练记录"), evidence.train],
    [t("Retrieved measurements", "命中测量记录"), evidence.hits],
    [t("Distinct molecules retrieved", "命中不同分子"), evidence.ligands],
    [t("Assay and endpoint groups retrieved", "命中测定及终点分组"), evidence.groups],
@@ -712,47 +709,6 @@ function fillTrace() {
   $("#trace-table").innerHTML = context + results
 }
 
-function audit() {
-  const d = report.dataset
-  if (!d)
-    return `<section class="card pad page"><h2>${t("Data audit unavailable", "暂无数据审查")}</h2><p>${t("This run has no split report. To check the original data, export again with the matching assay file when available.", "此记录没有数据划分报告。若运行已绑定测定文件，导出时请附上原始划分表。")}</p>${target ? button("home", "clipboard-check", t("Edit brief", "编辑需求")) : button("import", "upload", t("Open file", "打开文件"))}</section>`
-  const total = sum(d.counts),
-    pass = !sum(d.overlaps) && Object.values(d.counts).every((v) => v > 0)
-  const sets = [t("Train", "训练"), t("Validation", "验证"), t("Test", "测试")]
-  return `<section class="card page pad">
- <div class="head"><h2>${icon("database", 21)}${t("Assay dataset", "测定数据集")}</h2>${report === demo ? link("https://www.ebi.ac.uk/chembl/explore/target/CHEMBL3099", "ChEMBL · 3099") : ""}</div>
- ${stats([
-   [t("Curated records", "清洗后记录"), total],
-   [t("Unique molecules", "不同分子"), d.molecules],
-   [t("Murcko scaffolds", "Murcko 骨架"), d.scaffolds],
-   [t("Assay groups", "测定组"), d.groups],
- ])}
- <h3>${t("Data split", "数据划分")}</h3>
- <div class="bar" role="img" aria-label="${t("Dataset split by record", "按记录数划分")}">${Object.values(
-   d.counts,
- )
-   .map((v) => `<div style="width:${(v / total) * 100}%"></div>`)
-   .join("")}</div>
- <div class="bar-labels">${Object.values(d.counts)
-   .map(
-     (v, i) =>
-       `<span><i class="dot"></i>${sets[i]} <b>${v}</b> · ${((100 * v) / total).toFixed(1)}%</span>`,
-   )
-   .join("")}</div>
- <p>${report === demo ? t("The mouse ABL1 dataset contains 101 curated IC50 records from 121 source rows. The run could retrieve only the 83 training records.", "小鼠 ABL1 的 121 条原始 IC50 记录经清洗得到 101 条，运行时仅可检索 83 条训练记录。") : t("Only records from the bound training split are accessible to the run.", "本次运行仅可使用已绑定训练集中的记录。")}</p>
- </section>
- <div class="support"><section class="card pad"><h2>${icon("shield-check", 21)}${t("Cross-split overlap", "跨集合重复检查")}</h2>
- ${rows([
-   [t("Compound IDs", "化合物编号"), d.overlaps.compounds],
-   [t("Canonical molecules", "规范化分子"), d.overlaps.molecules],
-   [t("Murcko scaffolds", "Murcko 骨架"), d.overlaps.scaffolds],
- ])}
- <p class="${pass ? "accent" : "warn"}">${pass ? t("No overlap detected for this target.", "此靶点未发现跨集合重复。") : t("Resolve overlaps or missing splits before evaluation.", "请先核对重复项或缺失的集合。")}</p></section>
- <section class="card pad"><h2>${icon("clipboard-check", 21)}${t("Fine-tuning readiness", "微调准备度")}</h2>
- <p>${t("These are assay measurements. A tool-use model still needs reviewed examples that pair questions, evidence, decisions and outcomes.", "这里是测定数据。工具调用模型仍需要经过审核的问题、证据、决策与结果配对样本。")}</p>
- <p>${t("Check data rights and assay comparability. Keep validation and test records out of training. A docking score alone cannot label experimental success.", "需核查数据使用权与测定可比性。验证和测试记录应隔离。不能只凭对接评分标注实验成功。")}</p>
- </section></div>`
-}
 const checks = () => [
   t("Target identity, species and construct confirmed", "已核对靶点、物种与构建体"),
   t("Receptor preparation reviewed", "已审核受体准备情况"),
@@ -914,8 +870,8 @@ function importRun() {
  <label class="file">${icon("file-json", 22)}${t("Choose JSON file", "选择 JSON 文件")}<input id="json" type="file" ${linking ? "multiple" : ""} accept=".json,application/json"></label>
  <p class="warn" id="import-error" role="alert"></p><div id="matches"></div>
  <details><summary>${t("Local archive review", "本地归档审查")}</summary>
- <p class="sub">${t("With the companion LigOpt CLI, pair a saved brief with a completed archive and its original split file. Omit --assays if unavailable.", "在本地 LigOpt 命令行关联项目需求、完成的归档和原始数据划分。没有划分表时可省略 --assays。")}</p>
- <pre>ligopt review-project ligopt-brief.json --run RUN_DIR --assays split.csv --output project.json</pre>
+ <p class="sub">${t("With the companion LigOpt CLI, pair a saved brief with a completed archive.", "在本地 LigOpt 命令行关联项目需求和已完成的归档。")}</p>
+ <pre>ligopt review-project ligopt-brief.json --run RUN_DIR --output project.json</pre>
  <p class="sub">${t("For a standalone run report", "单独导出报告")}</p><pre>ligopt export-report RUN_DIR --output report.json</pre>
  <a href="./assets/example.json" download="ligopt-example.json">${icon("download", 16)} ${t("Download sample report", "下载报告样例")}</a></details>`,
   )
@@ -1024,15 +980,6 @@ function importRun() {
   }
 }
 
-function noReport() {
-  return `<section class="card empty-audit">
-  ${picture(5)}
-  <div><h1>${t("Data audit", "数据审查")}</h1>
-   <p>${t("Open a LigOpt report to check the dataset split and review overlap between training, validation and test records.", "打开 LigOpt 报告，查看数据划分及训练、验证、测试记录之间的重复情况。")}</p>
-   <div class="actions">${button("import", "upload", target ? t("Link report", "关联报告") : t("Open file", "打开文件"), "primary")}
-   ${!target ? button("demo", "play", t("Try the ABL1 example", "查看 ABL1 示例"), "bare") : button("home", "clipboard-check", t("Project intake", "受理清单"), "bare")}</div>
-  </div></section>`
-}
 function render() {
   research.dispose()
   design.dispose()
@@ -1065,15 +1012,11 @@ function render() {
       ? views.review(currentProject())
       : tab === "tools"
         ? trace()
-        : tab === "data"
-          ? report
-            ? audit()
-            : noReport()
-          : target
-            ? intake()
-            : report
-              ? overview()
-              : entry()
+        : target
+          ? intake()
+          : report
+            ? overview()
+            : entry()
   app.innerHTML = (blank() ? "" : heading()) + content
   if (landing) bindEntry()
   if (tab === "home") mountViewer()
@@ -1131,7 +1074,6 @@ function setReport(r, reference = null, source = {}) {
 async function openExample() {
   cancelPending()
   const controller = (request = new AbortController())
-  const dest = tab === "data" ? "data" : "home"
   const problem = $("#problem")
   if (problem) problem.textContent = t("Opening the example…", "正在打开示例…")
   try {
@@ -1148,7 +1090,6 @@ async function openExample() {
     if (sample.pdb !== reference.code) throw Error()
     demo = sample
     setReport(demo, reference)
-    if (dest === "data") navigate(dest)
   } catch {
     if (request !== controller) return
     if (problem) problem.textContent = ""
@@ -1505,7 +1446,6 @@ const actions = {
   export: saveProject,
   home: () => openTab("home"),
   tools: () => report ? openTab("tools") : openLibrary(),
-  data: () => openTab("data"),
   in: () => viewerHandle.resize(1.2),
   out: () => viewerHandle.resize(1 / 1.2),
   reset: () => viewerHandle.reset(),

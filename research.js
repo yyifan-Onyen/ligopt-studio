@@ -140,7 +140,7 @@ export function researchView({ t, esc, icon, download, open }) {
   function composer() {
     return `<div class="ask-wrap">
       <h1>${t("Ask a <em>research</em><br>question", "从<em>科研问题</em>开始")}</h1>
-      <p>${hosted?t("Trace a PDB record to its paper, assess published evidence or audit a dataset.","从 PDB 记录追溯原始论文、评估已有证据，或核查数据集。"):t("Review a saved run, check a dataset or trace a source.", "核查历史结果、审查数据，或追溯资料来源。")}</p>
+      <p>${hosted?t("Trace a PDB record to its paper and assess what the evidence supports.","从 PDB 记录追溯原始论文，评估研究证据能支持哪些结论。"):t("Review a saved run or trace a source.", "核查历史结果或追溯资料来源。")}</p>
       <form id="ask" class="ask">
         <textarea name="question" aria-label="${t("Question","研究问题")}" placeholder="${t("What does the evidence support?", "你想了解什么？")}" rows="3" maxlength="2400" required></textarea>
         <details id="materials"><summary>${t("Add research materials","添加研究材料")}</summary>

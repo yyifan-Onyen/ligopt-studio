@@ -2011,6 +2011,199 @@ html:lang(en) .launch-content h1 em {
 .library-page p {
   margin: 6px 0 16px;
 }
+/* The paper index has visible names and provenance, including on touch screens. */
+.source-bar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 18px 0 16px;
+}
+.collection .source-bar {
+  margin: 6px 0 18px;
+}
+.source-option {
+  padding: 0 14px;
+  min-height: 37px;
+  border-radius: 24px;
+  font-size: 0.85rem;
+}
+.source-option[data-source="nvidia"],
+.source-option[data-source="claude"] {
+  gap: 7px;
+}
+.source-option[data-source="nvidia"]::before,
+.source-option[data-source="claude"]::before {
+  content: "";
+  background: #618563;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+}
+.source-option[data-source="claude"]::before {
+  background: #d6734d;
+}
+.source-option span,
+.reference-group h2 small {
+  color: var(--muted);
+  font-size: 0.82rem;
+  font-weight: 450;
+}
+.source-option[aria-pressed="true"] {
+  color: #fff;
+  background: var(--ink);
+  border-color: var(--ink);
+}
+.source-option[aria-pressed="true"] span {
+  color: #f2d6be;
+}
+.study-only {
+  color: var(--muted);
+  font-size: 0.84rem;
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  padding: 8px 6px;
+  cursor: pointer;
+}
+.study-only input {
+  margin: 0;
+  accent-color: var(--accent);
+  width: 16px;
+  height: 16px;
+}
+.library-page .field {
+  max-width: none;
+  min-width: 0;
+}
+.library-page .field input {
+  width: 100%;
+}
+.library-empty {
+  padding: 40px 0;
+  text-align: center;
+}
+.reference-group {
+  margin: 30px 0 36px;
+}
+.reference-group h2 {
+  font-size: 1.16rem;
+  margin-bottom: 14px;
+}
+.reference-group .stage-index {
+  background: #ffebdd;
+  color: #ac461b;
+  font-size: 0.84rem;
+  width: 33px;
+  height: 33px;
+}
+.reference-grid {
+  display: grid;
+  gap: 10px;
+  grid-template-columns: repeat(auto-fill, minmax(min(246px, 100%), 1fr));
+}
+.reference-card {
+  text-align: left;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  border-color: var(--border);
+  justify-content: flex-start;
+  gap: 13px;
+  padding: 10px 15px;
+  min-height: 78px;
+}
+.reference-card .art {
+  width: 48px;
+}
+.reference-card strong,
+.reference-card small {
+  display: block;
+}
+.reference-card strong {
+  font-size: 0.96rem;
+  letter-spacing: -0.02em;
+}
+.reference-card small {
+  font-size: 0.78rem;
+  font-weight: 430;
+  margin-top: 2px;
+}
+.reference-card:hover,
+.reference-card:focus-visible {
+  border-color: #d8b598;
+  color: var(--accent);
+}
+.citations {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+}
+.citations li {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px 10px;
+  align-items: center;
+  justify-content: space-between;
+  padding: 12px 0;
+  border-bottom: 1px solid var(--border);
+  font-size: 0.82rem;
+  color: var(--muted);
+}
+@media (max-width: 720px) {
+  .library-page .filters {
+    flex-wrap: wrap;
+    gap: 6px;
+  }
+  .study-only {
+    flex-basis: 100%;
+    order: 1;
+    padding-left: 1px;
+  }
+  .source-bar {
+    gap: 6px;
+  }
+  .source-option {
+    font-size: 0.78rem;
+    padding: 0 10px;
+    min-height: 36px;
+    gap: 5px;
+  }
+  .reference-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px;
+  }
+  .reference-card {
+    min-height: 68px;
+    padding: 10px;
+    gap: 9px;
+  }
+  .reference-card strong {
+    font-size: 0.88rem;
+  }
+  .reference-card small {
+    font-size: 0.74rem;
+  }
+  .reference-card .art {
+    width: 36px;
+  }
+}
+@media (max-width: 520px) {
+  .reference-card {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 5px;
+    padding: 12px;
+  }
+  .reference-card .art {
+    width: 40px;
+  }
+  .study-only {
+    flex-basis: auto;
+  }
+  .library-page .head {
+    flex-wrap: wrap;
+    gap: 10px;
+  }
+}
 .empty-audit {
   display: flex;
   align-items: center;

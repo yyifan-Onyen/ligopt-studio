@@ -23,13 +23,19 @@ ligopt review-project ligopt-brief.json --run RUN_DIR --assays split.csv --outpu
 
 - **Workspace** starts with an empty target field. Enter a UniProt accession or a four-character PDB identifier, or drop one local `.pdb` or `.ent` file up to 10 MB. UniProt lookups show the species and linked structures. The viewer displays a Cα cartoon of the longest protein chain in the first model, restricted to mapped chains when available. Complete the self-reported checklist and download the project brief. A structure alone does not start a design job.
 - **Try an example** opens the archived ABL1 run and its [1IEP](https://www.rcsb.org/structure/1IEP) crystal reference. Toggle a series to isolate it. Select the verdict to inspect both baselines and seeds. Typing `1IEP` yourself opens a fresh project without loading the example scores.
-- **Tool library** groups 17 illustrations by workflow stage. Select a stage heading on the home page to open that group. Hover or use keyboard focus for names. Select a picture for details. Search by English name, Chinese name or tool identifier.
+- **[Tool library](https://yyifan-onyen.github.io/ligopt-studio/#tools)** combines LigOpt’s 17 report tools with a bilingual index of research software, models, data resources, metrics and experimental methods. Select a source or a stage, search names and aliases, then open an entry to check the original paper and page. The illustrated shortcuts on the home page represent the 17 LigOpt tools.
 - **Data audit** shows counts and cross-split overlaps for the bound target when the original assay file was checked.
 - **Open file** reads `ligopt-intake-1`, `ligopt-project-1` and `ligopt-review-1` JSON files. [A sample report](assets/example.json) documents the last format. The CLI and research archives are maintained separately.
 
 The demonstration replays recorded decisions. Its repeat run used the same scoring engine with a different seed. Computational results alone cannot establish experimental activity. No new models are trained on the site.
 
-## Five workflow stages
+## Research references
+
+The library contains 91 distinct entries. The [NVIDIA BindClaw index](https://yyifan-onyen.github.io/ligopt-studio/#tools/nvidia) has 50 mentions and the [Anthropic Claude index](https://yyifan-onyen.github.io/ligopt-studio/#tools/claude) has 53. [Both papers](https://yyifan-onyen.github.io/ligopt-studio/#tools/both) mention 23 entries. Six resources also have matching LigOpt lookup tools, so each appears once. Variants with separate roles have their own entries. Instrument names and language model profiles are searchable within their parent entries.
+
+The counts include background citations and optional interfaces. **Hide citations and optional tools** hides entries that appear only in those contexts for the selected source. With **Both papers**, each paper must independently meet this condition. The page links refer to the [NVIDIA paper](https://research.nvidia.com/labs/dbr/assets/pages/bindclaw/assets/bindclaw-paper.pdf?v=30d876408f) and [Anthropic report](https://assets.claude.com/31ac578806cffd8b3d92d8affe6edc4c04d502e1.pdf). The library is a reference index. It does not install or run paper methods, change the enabled tools in a report or add calls to a trace.
+
+## Five workflow stages in the LigOpt example
 
 Each tool appears once under its primary use. A lookup can support decisions across stages. The timeline preserves the original order and numbering of calls, including repeats. The **All tools** view groups the tools enabled in the imported report. Unrecognized tools appear under **Other tools**.
 

@@ -35,12 +35,39 @@ def check_workspace():
         page.click('dialog [data-act="close"]')
         page.click('.stage-link[data-stage="3"]')
         assert page.input_value("#filter") == "3"
-        assert page.locator(".tool-group").count() == 1
-        assert page.locator(".tool").count() == 6
+        assert page.locator(".reference-group").count() == 1
+        assert page.locator(".reference-card").count() > 6
         page.select_option("#filter", "all")
-        assert page.locator(".tool-group").count() == 5
+        assert page.locator(".reference-group").count() == 5
         page.fill("#query", "测定证据")
-        assert page.locator(".tool-group").get_attribute("data-group") == "4"
+        assert page.locator(".reference-group").get_attribute("data-group") == "4"
+        page.fill("#query", "")
+        page.click('[data-source="nvidia"]')
+        assert page.url.endswith("#tools/nvidia")
+        page.reload()
+        page.wait_for_selector('[data-source="nvidia"][aria-pressed="true"]')
+        page.fill("#query", "TMol")
+        page.click(".reference-card")
+        assert "Available interface" in page.inner_text("dialog")
+        assert page.locator("dialog a").get_attribute("href").endswith("#page=3")
+        page.keyboard.press("Escape")
+        page.check("#study-only")
+        assert page.locator(".reference-card").count() == 0
+        page.click('[data-act="gallery"]')
+        page.click('[data-source="both"]')
+        page.fill("#query", "protenix-v2")
+        page.click('[data-act="lang"]')
+        assert page.input_value("#query") == "protenix-v2"
+        assert page.locator(".reference-card").count() == 1
+        page.click(".reference-card")
+        assert "第 20 页" in page.inner_text("dialog") and "第 5 页" in page.inner_text("dialog")
+        page.keyboard.press("Escape")
+        page.click('[data-act="lang"]')
+        page.fill("#query", "")
+        for width in (320, 390, 640, 768, 1024):
+            page.set_viewport_size({"width": width, "height": 800})
+            assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
+        page.set_viewport_size({"width": 1280, "height": 800})
         page.click('nav [data-act="home"]')
         page.set_input_files("#local-pdb", {
             "name": "structure.pdb", "mimeType": "text/plain", "buffer": sample
@@ -70,6 +97,14 @@ def check_workspace():
         page.click('[data-act="catalog"]')
         assert page.locator(".tool-group").count() == 5
         assert page.locator(".tool").count() == 17
+        page.click('[data-act="gallery"]')
+        page.click('[data-source="claude"]')
+        page.fill("#query", "RFdiffusion3")
+        assert page.locator(".reference-card").count() == 1
+        page.click('.library-page [data-act="tools"]')
+        page.click('[data-act="catalog"]')
+        assert page.locator(".tool").count() == 17
+        assert not page.locator(".reference-card").count()
         page.click('[data-act="new"]')
         page.click('[data-act="question"]')
         page.fill("#project-name", "Study")

@@ -11,6 +11,7 @@ import {
 } from "./project.js"
 import { parsePDB, viewer } from "./viewer.js"
 import { readReport, difference } from "./report.js"
+import { contexts, findEntries, fromSource, library, papers, profiles, sources } from "./library.js"
 import { catalog, stages, toolInfo, matchesTool, groupTools } from "./tools.js"
 let reportSource = {}
 
@@ -46,7 +47,9 @@ let demo = null,
   target = null,
   style = "ribbon",
   ligand = true
-let filter = "all",
+let source = "all",
+  studyOnly = false,
+  filter = "all",
   query = "",
   mode = "timeline",
   noticeTimer,
@@ -123,9 +126,10 @@ function entry() {
     </div>
   </section>
   <section class="collection">
-    <div class="head"><h2>${t("Tool library", "工具库")} <span class="total">${catalog.length}</span></h2>
+    <div class="head"><h2>${t("Tool library", "工具库")} <span class="total">${library.length}</span></h2>
       ${button("gallery", "grid-2x2", t("Browse all", "查看全部"), "bare accent")}
     </div>
+    ${sourceBar(true)}
     ${toolGroups(catalog, true)}
   </section>`
 }
@@ -361,19 +365,114 @@ const stageNote = (index) => {
 const stageLabel = (index) =>
   index < 0 ? stageName(index) : `${stageNumber(index)} · ${stageName(index)}`
 
+const sourceLabel = (id) =>
+  papers[id]?.name ?? { all: t("All", "全部"), ligopt: "LigOpt", both: t("Both papers", "两篇共有") }[id]
+
+function sourceBar(preview = false) {
+  return `<div class="source-bar" role="group" aria-label="${t("Source", "来源")}">${sources
+    .filter((id) => !preview || id !== "all")
+    .map((id) => {
+      const count = library.filter((tool) => fromSource(tool, id)).length
+      return button(
+        preview ? "gallery" : "source",
+        "",
+        `${sourceLabel(id)} <span>${count}</span>`,
+        "source-option",
+        `data-source="${id}" ${preview ? "" : `aria-pressed="${source === id}"`}`,
+      )
+    }).join("")}</div>`
+}
+
+function referenceCard(item) {
+  const labels = [
+    ...(item.local ? ["LigOpt"] : []),
+    ...item.refs.map((ref) => papers[ref.source].short),
+  ]
+  const ref = item.refs.find((ref) => ref.source === source)
+  if (ref && ["optional", "background", "citation"].includes(ref.context))
+    labels.push(t(...contexts[ref.context]))
+  return button(
+    "reference",
+    "",
+    `${picture(item.image)}<span><strong>${esc(zh ? item.zh : item.en)}</strong>
+       <small>${labels.join(" · ")}</small></span>`,
+    "reference-card",
+    `data-key="${esc(item.key)}" aria-haspopup="dialog"`,
+  )
+}
+
+function showReference(key) {
+  const item = library.find((tool) => tool.key === key)
+  const citations = item.refs.map(({ source, page, context }) => {
+    const paper = papers[source]
+    const [en, cn] = contexts[context]
+    const title = `${paper.name} · ${t("p. " + page, "第 " + page + " 页")}`
+    return `<li>${link(paper.url + "#page=" + page, title)}<span>${t(en, cn)}</span></li>`
+  })
+  if (item.key === "Hotspot consensus")
+    citations.push(`<li>${link(papers.nvidia.url + "#page=27", t("Model profiles · p. 27", "模型配置 · 第 27 页"))}
+      <span>${profiles.join(" · ")}</span></li>`)
+  show(
+    esc(zh ? item.zh : item.en),
+    `<div class="tool-detail">${picture(item.image)}<div>
+       <span class="badge">${stageLabel(item.stage)}</span>
+       <p>${esc(zh ? item.explanation : item.description)}</p></div></div>
+     ${item.local ? `<p class="sub">LigOpt · <code>${esc(item.key)}</code></p>` : ""}
+     ${citations.length ? `<ul class="citations">${citations.join("")}</ul>
+       <p class="sub">${item.local
+         ? t("The papers refer to the underlying resource. The identifier above belongs to LigOpt.",
+             "论文提到的是对应的资源，上方的调用标识属于 LigOpt。")
+         : t("This entry is for reference only. Studio does not run this method.",
+             "本条目供查阅，Studio 不执行这项方法。")}</p>` : ""}`,
+  )
+}
+
+function libraryResults() {
+  const matches = findEntries(query, filter, source, studyOnly)
+  $(".library-page .total").textContent = matches.length
+  if (!matches.length)
+    return `<div class="library-empty"><p role="status">${t("No entries match these filters.", "没有符合当前筛选条件的条目。")}</p>
+      ${button("gallery", "rotate-ccw", t("Clear filters", "清除筛选"))}</div>`
+  return stages.map((_, stage) => {
+    const entries = matches.filter((entry) => entry.stage === stage)
+    if (!entries.length) return ""
+    return `<section class="reference-group" data-group="${stage}" aria-labelledby="group-${stage}">
+      <h2 id="group-${stage}"><span class="stage-index">${stageNumber(stage)}</span>
+      ${stageName(stage)} <small>${entries.length}</small></h2>
+      <div class="reference-grid">${entries.map(referenceCard).join("")}</div></section>`
+  }).join("")
+}
+
+function updateLibraryURL() {
+  const hash = "#tools" + (source === "all" ? "" : "/" + source)
+  history.replaceState(null, "", location.pathname + location.search + hash)
+}
+
+function openLibrary(id = "all", stage = "all") {
+  source = id
+  studyOnly = false
+  filter = stage
+  query = ""
+  mode = "library"
+  navigate("tools")
+  updateLibraryURL()
+}
+
 function toolGroups(items, preview = false) {
   const groups = groupTools(items.map((item) => item.key))
   return `<div class="stage-groups ${preview ? "overview-groups" : "catalog-groups"}">${groups
     .map(({ stage, keys }) => {
+      const count = preview && library.filter((tool) => tool.stage === stage).length
+      const note = preview ? t(count + " entries", count + " 项") : stageNote(stage)
       const caption = `<span class="stage-index" aria-hidden="true">${stage < 0 ? "+" : stageNumber(stage)}</span>
-    <span class="stage-info"><strong>${stageName(stage)}</strong><small>${stageNote(stage)}</small></span>`
+    <span class="stage-info"><strong>${stageName(stage)}</strong><small>${note}</small></span>`
       const title = preview
         ? button(
             "gallery",
             "",
             caption + icon("chevron-right", 15),
             "stage-link",
-            `data-stage="${stage}" aria-label="${stageLabel(stage)} · ${stageNote(stage)}"`,
+            `data-stage="${stage}" aria-label="${stageLabel(stage)} · ${note}"`,
           )
         : caption
       return `<section class="tool-group" data-group="${stage}" aria-labelledby="group-${stage}">
@@ -469,39 +568,48 @@ function stats(items) {
 }
 
 function trace() {
-  const total = report ? report.available.length : catalog.length
-  return `<section class="${report ? "card pad page" : "library-page"}">
+  const browsing = mode === "library"
+  const total = browsing ? library.length : report.available.length
+  return `<section class="${browsing ? "library-page" : "card pad page"}">
  <div class="head">${
-   report
+   !browsing
      ? `<h2>${icon("workflow", 21)}${t("Tool trace", "工具记录")}</h2>
  <div class="seg">${button("timeline", "", t("Timeline", "时间线"), mode === "timeline" ? "chosen" : "")}${button("catalog", "", t("All tools", "全部工具"), mode === "catalog" ? "chosen" : "")}</div>`
-     : `<h1>${t("Tool library", "工具库")} <span class="total">${total}</span></h1>`
+     : `<h1>${t("Tool library", "工具库")} <span class="total" aria-live="polite">${total}</span></h1>
+       ${report ? button("tools", "chevron-left", t("Tool trace", "工具记录"), "bare accent") : ""}`
  }</div>
  ${
-   report
+   !browsing
      ? stats([
          [t("Enabled tools", "可用工具"), total],
          [t("Distinct tools used", "实际调用种类"), tally(report.calls.map((c) => c.tool))],
          [t("Calls", "调用次数"), report.calls.length],
          [t("Call errors", "调用报错"), report.calls.filter((c) => c.error).length],
        ])
-     : `<p>${t("Browse tools by stage. Select an illustration for details.", "按工作流阶段浏览工具，点选插图查看详情。")}</p>`
+     : `<p>${t("Browse LigOpt tools and references from the NVIDIA and Claude papers. Select an entry for details and citations.",
+         "按来源浏览 LigOpt 工具和两篇论文提到的模型、资源与方法。点选条目查看说明和原文页码。")}</p>`
  }
+ ${browsing ? sourceBar() : ""}
  <div class="filters"><label class="field">${icon("search")}<input type="search" id="query" aria-label="${t("Find a tool", "查找工具")}" placeholder="${t("Find a tool", "查找工具")}" value="${esc(query)}"></label>
+ ${browsing ? `<label class="study-only"><input type="checkbox" id="study-only" ${studyOnly ? "checked" : ""}>
+   ${t("Hide citations and optional tools", "隐藏仅引用和可选的条目")}</label>` : ""}
  <label class="select"><select id="filter" aria-label="${t("Workflow stage", "阶段")}"><option value="all">${t("All stages", "全部阶段")}</option>
  ${stages.map((_, i) => `<option value="${i}" ${filter === String(i) ? "selected" : ""}>${stageLabel(i)}</option>`).join("")}</select>${icon("chevron-down", 16)}</label></div>
  <div id="trace-table"></div>
+ ${browsing ? "" : button("gallery", "library-big", t("Browse tool library", "浏览完整工具库"), "bare accent")}
  </section>`
 }
 function fillTrace() {
-  const timeline = report && mode === "timeline"
+  hideTip()
+  if (mode === "library") {
+    $("#trace-table").innerHTML = libraryResults()
+    return
+  }
+  const timeline = mode === "timeline"
   const items = timeline
     ? report.calls.map(({ tool, error }, i) => ({ key: tool, error, order: i + 1 }))
-    : report
-      ? report.available.map((key) => ({ key }))
-      : catalog
+    : report.available.map((key) => ({ key }))
   const matches = items.filter(({ key }) => matchesTool(key, query, filter))
-  hideTip()
   const context =
     timeline && filter !== "all" ? `<p class="trace-note">${stageNote(Number(filter))}</p>` : ""
   const results = !matches.length
@@ -861,6 +969,12 @@ function render() {
       query = e.target.value
       fillTrace()
     }
+    if (mode === "library") {
+      $("#study-only").onchange = (e) => {
+        studyOnly = e.target.checked
+        fillTrace()
+      }
+    }
     $("#filter").onchange = (e) => {
       filter = e.target.value
       fillTrace()
@@ -874,6 +988,8 @@ function cancelPending() {
 }
 function navigate(dest) {
   cancelPending()
+  if (location.hash.startsWith("#tools") && (dest !== "tools" || mode !== "library"))
+    history.replaceState(null, "", location.pathname + location.search)
   tab = dest
   render()
   window.scrollTo(0, 0)
@@ -1173,7 +1289,7 @@ function help() {
     <p>${t("Enter a four-character PDB ID to open a public structure, or a UniProt accession to see the protein record and choose a linked structure. Lookups send the identifier to RCSB PDB or UniProt.", "输入四位 PDB 编号可查看公开结构，输入 UniProt 主编号可查看蛋白记录并选择关联结构。查询时会向相应的公开数据库发送编号。")}</p>
     <p>${t("You can also drop a local .pdb or .ent file up to 10 MB. Files and notes stay in this tab. Drag to rotate the structure and scroll to zoom. Export the brief before leaving.", "也可以拖入不超过 10 MB 的本地 .pdb 或 .ent 文件。文件和备注仅在本页处理。拖动可旋转结构，滚轮可缩放。离开前请导出项目需求。")}</p>
     <h3>${t("Explore the tools", "浏览工具")}</h3>
-    <p>${t("The library groups tools by the five workflow stages. Hover or focus to see a tool name. Select its picture for details. Import a completed LigOpt report to inspect recorded calls and scores. This site does not run docking or training.", "工具库按五个阶段分类。悬停或用键盘聚焦可显示工具名称，点选图片可查看说明。导入已完成的 LigOpt 报告可查看实际调用和评分。网页不执行对接或训练。")}</p>
+    <p>${t("Filter by paper or workflow stage. Select a name to see its source and the page where it appears. Import a completed LigOpt report to inspect recorded calls and scores. This site does not run docking or training.", "工具库支持按论文来源和阶段筛选，点选名称可查看出处和页码。导入已完成的 LigOpt 报告可查看实际调用和评分。网页不执行对接或训练。")}</p>
     <h3>${t("Optional example", "可选示例")}</h3>
     <p>${t("The ABL1 example replays an archived run and displays its original crystal reference. The submitted candidate has no experimental validation. The AI commentary was saved with the report.", "ABL1 示例回放归档记录，结构图展示原始晶体参照。提交候选尚未经过实验验证。AI 解读已随报告保存。")}</p>
     <p>${link("https://www.rcsb.org/structure/1IEP", "RCSB PDB · 1IEP")} · ${link("https://www.uniprot.org/uniprotkb/P00520", "UniProt · P00520")}</p>`,
@@ -1181,7 +1297,7 @@ function help() {
 }
 function openTab(dest) {
   filter = "all"
-  mode = report ? "timeline" : "catalog"
+  mode = "timeline"
   query = ""
   navigate(dest)
 }
@@ -1220,12 +1336,15 @@ const actions = {
 
   demo: openExample,
   start: resetWorkspace,
-  inspect: (btn) => showTool(btn.dataset.key, btn.dataset.order),
-  gallery: (btn) => {
-    mode = "catalog"
-    query = ""
-    filter = btn.dataset.stage ?? "all"
-    navigate("tools")
+  inspect: (btn) => report ? showTool(btn.dataset.key, btn.dataset.order) : showReference(btn.dataset.key),
+  reference: (btn) => showReference(btn.dataset.key),
+  gallery: (btn) => openLibrary(btn.dataset.source, btn.dataset.stage),
+  source: (btn) => {
+    source = btn.dataset.source
+    for (const option of document.querySelectorAll(".source-option"))
+      option.setAttribute("aria-pressed", String(option === btn))
+    updateLibraryURL()
+    fillTrace()
   },
   occurrences: (btn) => {
     query = btn.dataset.key
@@ -1261,7 +1380,7 @@ const actions = {
   close: () => modal.close(),
   export: saveProject,
   home: () => openTab("home"),
-  tools: () => openTab("tools"),
+  tools: () => report ? openTab("tools") : openLibrary(),
   data: () => openTab("data"),
   in: () => viewerHandle.resize(1.2),
   out: () => viewerHandle.resize(1 / 1.2),
@@ -1297,7 +1416,14 @@ document.addEventListener("keydown", (e) => {
   if (e.key === "Escape") hideTip()
   if (e.key === "Escape" && document.body.classList.contains("expanded")) expand()
 })
+function followLibraryLink() {
+  const match = /^#tools(?:\/([a-z]+))?$/.exec(location.hash)
+  if (!match || (match[1] && !sources.includes(match[1]))) return false
+  openLibrary(match[1])
+  return true
+}
+window.addEventListener("hashchange", followLibraryLink)
 modal.addEventListener("close", () => {
   if (!modal.open) modal.replaceChildren()
 })
-render()
+if (!followLibraryLink()) render()

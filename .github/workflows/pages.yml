@@ -30,6 +30,7 @@ jobs:
         run: |
           mkdir _site
           cp index.html app.js viewer.js report.js tools.js project.js project-view.js style.css .nojekyll _site/
+          cp library.js _site/
           cp -r assets _site/
       - name: Interpret public demo scores
         if: github.event_name == 'workflow_dispatch' && inputs.refresh_ai

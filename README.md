@@ -6,13 +6,13 @@ Start with a scientist's question or a protein record. LigOpt Studio keeps the q
 
 ## Start a review on GitHub Pages
 
-Ask a question in English or Chinese, add optional materials and select **Start review**. No sign-in, installation or personal API key is required. Try “Which organism does P00520 refer to?” or open the [recorded example](https://yyifan-onyen.github.io/ligopt-studio/#research/public).
+Enter a research question in English or Chinese and select **Run workflow**. You can add constraints, success criteria, a structure or data. The workflow opens a live evidence review. Ligand design has a separate entry point. No sign-in, installation or personal API key is required. Try “Which organism does P00520 refer to?” or open the [recorded example](https://yyifan-onyen.github.io/ligopt-studio/#research/public).
 
 Select **Try 3K1K** to trace a PDB entry to its primary publication. A question can include a PDB ID, UniProt accession, PMID or DOI. The service can discover linked publication IDs from the entry. GPT-5.5 selects checks, receives results and can revise the plan. It writes an assessment citing successful events when evidence is available. Missing inputs or unsupported requests can stop at planning. Select an evidence number to inspect the original record and its use in a later turn.
 
 The public service supports eight read-only checks covering UniProt or RCSB identity, PubMed citations, PubMed abstracts, Europe PMC articles, Crossref DOI metadata, comparison of publication IDs, CSV statistics and PDB file counts. Indexed abstracts can be incomplete. Sources describing the same paper are not independent confirmations. A valid citation points to a retrieved record, and the reader still needs to verify that it supports the model's interpretation. The tool library also lists reference material and tools available only in other environments.
 
-Only submit public information. The service sends the question, constraints, available checks and returned observations to OpenAI. Public IDs may be forwarded to the associated databases. CSV and PDB contents stay in the browser. Only aggregate counts are sent for file checks. The owner pays for all GPT-5.5 turns. Each accepted review reserves one slot even if a provider subsequently fails. The service stores pseudonymous usage counters and accepts up to 2 starts per minute per source and 30 per UTC day across the site.
+Only submit public information. The service sends the question (including any success criteria), constraints, available checks and returned observations to OpenAI. Public IDs may be forwarded to the associated databases. CSV and PDB contents stay in the browser. Only aggregate counts are sent for file checks. The owner pays for all GPT-5.5 turns. Each accepted review reserves one slot even if a provider subsequently fails. The service stores pseudonymous usage counters and accepts up to 2 starts per minute per source and 30 per UTC day across the site.
 
 The latest 20 reviews can be reopened in the same tab when session storage is enabled. Export the trajectory before closing the tab. Review IDs do not grant access to other visitors' questions. The [Protein Harness](https://yyifan-onyen.github.io/ligopt-studio/#harness) page also reads exported CLI summaries in the browser. Imported summaries are unverified.
 
@@ -34,10 +34,10 @@ The companion stores a separate `trajectory_index.json` with the local run. It r
 
 ## Review a project
 
-1. Choose **Start with a question**, or load a reference. Enter the question and the evidence required for a decision. Add constraints, references and expert comments.
-2. Choose a review goal. **Scope a new project** identifies missing information. **Check a completed run** compares archived search and repeat outcomes. **Assess data for fine-tuning** checks split coverage, overlap and self-reported permissions, examples and expert review. **Check experimental evidence** flags the need for external measurements.
+1. Choose **Create a brief** or open a structure. The question, constraints and success criteria carry over from the home page. Select **Run workflow** to check the evidence for the current brief and reference. Linked reports and optional records stay local.
+2. Expand **Optional project records** to add expert notes, record sources or choose a summary goal. The workflow runs without the checklist. **Scope a new project** identifies missing information. **Check a completed run** compares archived search and repeat outcomes. **Assess data for fine-tuning** checks split coverage, overlap and self-reported permissions, examples and expert review. **Check experimental evidence** flags the need for external measurements.
 3. **Link report** accepts one or more completed report files. At least one PDB or UniProt identifier must be shared. All shared identifiers must agree. Choose the run if several match. Check construct, chain and scientific relevance separately.
-4. **Review project** displays findings by stage. Print or save a PDF, then use **Save project** to keep an editable JSON copy. **Open file** accepts a project, an earlier intake brief or a standalone run report. Project briefs keep a fingerprint. Reopen the original structure to restore the project viewer.
+4. **Project summary** displays findings by stage. Print or save a PDF, then use **Save project** to keep an editable JSON copy. **Open file** accepts a project, an earlier intake brief or a standalone run report. Project briefs keep a fingerprint. Reopen the original structure to restore the project viewer.
 
 Project review uses explicit rules. It does not interpret free text, run a new design job, validate experimental activity or train a model. Digests help compare source files. Imported reports and attestations still require independent verification.
 
@@ -49,7 +49,7 @@ ligopt review-project ligopt-brief.json --run RUN_DIR --assays split.csv --outpu
 
 ## What you can do
 
-- **Workspace** starts with an empty target field. Enter a UniProt accession or a four-character PDB identifier, or drop one local `.pdb` or `.ent` file up to 10 MB. UniProt lookups show the species and linked structures. The viewer displays a Cα cartoon of the longest protein chain in the first model, restricted to mapped chains when available. Complete the self-reported checklist and download the project brief. A structure alone does not start a design job.
+- **Workspace** starts with an empty target field. Enter a UniProt accession or a four-character PDB identifier, or drop one local `.pdb` or `.ent` file up to 10 MB. UniProt lookups show the species and linked structures. The viewer displays a Cα cartoon of the longest protein chain in the first model, restricted to mapped chains when available. Use **Save brief** to keep an editable copy. A structure alone does not start a design job.
 - **Try an example** opens the archived ABL1 run and its [1IEP](https://www.rcsb.org/structure/1IEP) crystal reference. Toggle a series to isolate it. Select the verdict to inspect both baselines and seeds. Typing `1IEP` yourself opens a fresh project without loading the example scores.
 - **[Tool library](https://yyifan-onyen.github.io/ligopt-studio/#tools)** combines LigOpt’s 17 report tools with a bilingual index of research software, models, data resources, metrics and experimental methods. Select a source or a stage, search names and aliases, then open an entry to check the original paper and page. The illustrated shortcuts on the home page represent the 17 LigOpt tools.
 - **Open file** reads `ligopt-intake-1`, `ligopt-project-1` and `ligopt-review-1` JSON files. [A sample report](assets/example.json) documents the last format. The CLI and research archives are maintained separately.

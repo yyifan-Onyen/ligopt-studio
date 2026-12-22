@@ -126,7 +126,7 @@ function entry() {
     </div>
     <div class="launch-content">
      ${research.composer()}
-     <div class="inspect-caption">${t("Open a structure", "查看已有结构")}</div>
+     <div class="inspect-caption">${t("Open a structure · optional", "查看结构 · 可选")}</div>
      <form id="pdb-form" class="lookup" novalidate>
       ${icon("search", 22)}
       <input id="pdb" placeholder="${t("PDB or UniProt ID", "PDB 或 UniProt 编号")}" aria-label="${t("PDB or UniProt ID", "PDB 或 UniProt 编号")}" spellcheck="false" aria-describedby="problem" autocomplete="off" value="${esc(draftID)}">
@@ -140,7 +140,7 @@ function entry() {
        <input type="file" id="local-pdb" accept=".pdb,.ent" aria-label="${t("Open local PDB file", "打开本地 PDB 文件")}">
      </label>
      <div id="problem" role="status" class="warn"></div>
-     <div class="example">${button("question", "clipboard-check", t("Project checklist", "项目受理清单"), "bare accent question-start")}<span class="sep"></span>
+     <div class="example">${button("question", "clipboard-check", t("Create a brief", "新建需求"), "bare accent question-start")}<span class="sep"></span>
      ${button("demo", "play", t("ABL1 example", "ABL1 示例"), "example-btn")}</div>
     </div>
   </section>
@@ -272,7 +272,7 @@ function heading() {
  <div class="actions">
  ${target && !report && (target.pdb || target.uniprot || (model && structureFiles.has(model))) ? button("launch-design", "flask-conical", t("Design ligands", "设计配体"), "ai") : ""}
  ${report?.insights ? button("ai", "sparkles", t("AI review", "AI 解读"), "ai") : ""}
- ${target ? (tab === "review" ? button("home", "clipboard-check", t("Edit brief", "编辑需求")) : button("review", "scan", t("Review project", "审查项目"), "primary")) : report.pdb || report.uniprot ? button("fromRun", "clipboard-check", t("Create project", "创建项目")) : ""}
+ ${target ? (tab === "review" ? button("home", "clipboard-check", t("Edit brief", "编辑需求")) : button("review", "scan", t("Project summary", "项目摘要"))) : report.pdb || report.uniprot ? button("fromRun", "clipboard-check", t("Create project", "创建项目")) : ""}
  ${!target ? button("import", "upload", t("Open file", "打开文件")) : ""}
  ${button("export", "download", target ? (report || tab === "review" ? t("Save project", "保存项目") : t("Save brief", "保存需求")) : t("Export report", "导出报告"))}</div></section>`
 }
@@ -737,6 +737,7 @@ function count() {
       : t("Pending confirmations", "待确认事项") + " · " + (5 - n)
 }
 function bindProject() {
+  research.bindProjectWorkflow(target, structureFiles.get(model))
   count()
   for (const [id, el] of Object.entries({
     notes: $("#notes"),
@@ -769,23 +770,29 @@ function bindProject() {
     }
 }
 function startQuestion() {
+  const draft = research.projectDraft()
+  if (!draft) return
   show(t("Start a project", "新建项目"), views.setup())
+  $("#start-question").value = draft.notes
+  const reference = ($("#ask")?.elements.target.value || draftID).trim().toUpperCase()
+  if (idPattern.test(reference)) $("#start-id").value = reference
   $("#project-form").onsubmit = (e) => {
     e.preventDefault()
     const name = $("#project-name").value.trim(),
       notes = $("#start-question").value.trim(),
       id = $("#start-id").value.trim().toUpperCase()
-    if (!name || !notes || (id && !idPattern.test(id))) {
+    if (!notes || (id && !idPattern.test(id))) {
       $("#setup-error").textContent = t(
-        "Enter a name and question. Leave the ID blank or use a PDB or UniProt identifier.",
-        "请填写名称和问题。编号可留空，或填写 PDB 或 UniProt 编号。",
+        "Enter a question. Leave the ID blank or use a PDB or UniProt identifier.",
+        "请填写研究问题。编号可留空，或填写 PDB 或 UniProt 编号。",
       )
       return
     }
     target = {
-      name,
+      ...draft,
+      name: name || id || t("Research brief", "研究需求"),
       notes,
-      objective: $("#start-goal").value,
+      objective: "scope",
       checks: Array(5).fill(false),
       pdb: id.length === 4 ? id : null,
       uniprot: id.length > 4 ? id : null,
@@ -1102,6 +1109,7 @@ async function openExample() {
   }
 }
 function resetWorkspace() {
+  research.clearDraft()
   reportSource = {}
   draftID = ""
   report = null
@@ -1173,11 +1181,13 @@ async function lookupProtein(accession) {
         }
       })
     const current = target
+    const draft = research.projectDraft()
+    if (!draft) return
     target = {
       name: record.genes?.[0]?.geneName?.value || accession,
       uniprot: accession,
       pdb: null,
-      notes: "",
+      ...draft,
       checks: Array(5).fill(false),
       ...current,
       protein,
@@ -1278,6 +1288,8 @@ async function loadStructure(code, file = null, attach = false, linked = null) {
         return
       }
     }
+    const draft = research.projectDraft()
+    if (!draft) return
     model = loaded
     if (file) structureFiles.set(loaded, file)
     style = "ribbon"
@@ -1296,7 +1308,7 @@ async function loadStructure(code, file = null, attach = false, linked = null) {
               .replace(/\.(pdb|ent)$/i, "")
               .trim()
               .slice(0, 80) || t("Local structure", "本地结构"),
-        notes: "",
+        ...draft,
         checks: Array(5).fill(false),
       }
     }
@@ -1348,7 +1360,7 @@ function help() {
   show(
     t("Using LigOpt", "使用 LigOpt"),
     `<h3>${t("Start with a question or a protein", "从研究问题或靶点开始")}</h3>
-    <p>${t("Choose a review goal, state your question and decision criteria, then select Review project. Link a report to examine an existing run. Use Open file to restore a saved brief or project. Only the original local file can restore private coordinates.", "选择审查目标，填写问题和判断标准，点击“审查项目”。可关联已有报告，也可在首页用“打开文件”恢复项目或需求。需重新打开原始本地文件以恢复本地坐标。")}</p>
+    <p>${t("Enter a research question. Add a structure, constraints or success criteria if helpful. Run workflow starts an evidence review. Design is a separate workspace. Save your brief to reopen it later.", "输入研究问题，按需添加结构、研究约束和成功标准。点击“运行工作流”开始核查证据。配体设计有独立入口。保存需求后可重新打开。")}</p>
     <p>${t("Enter a four-character PDB ID to open a public structure, or a UniProt accession to see the protein record and choose a linked structure. Lookups send the identifier to RCSB PDB or UniProt.", "输入四位 PDB 编号可查看公开结构，输入 UniProt 主编号可查看蛋白记录并选择关联结构。查询时会向相应的公开数据库发送编号。")}</p>
     <p>${t("Drop a .pdb or .ent file up to 10 MB. Drag to rotate the structure and scroll to zoom. Export the brief before leaving.", "可拖入不超过 10 MB 的 .pdb 或 .ent 文件。拖动可旋转结构，滚轮可缩放。离开前请导出项目需求。")}</p>
     <h3>${t("Explore the tools", "浏览工具")}</h3>

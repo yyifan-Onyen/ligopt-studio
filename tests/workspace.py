@@ -78,13 +78,21 @@ def check_workspace():
             assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
         page.set_viewport_size({"width": 1280, "height": 800})
         page.click('nav [data-act="home"]')
+        page.fill('#ask [name="question"]', "Keep this question")
+        page.fill('#ask [name="constraints"]', "Use public evidence")
+        page.fill('#ask [name="criteria"]', "Cite sources")
         page.set_input_files("#local-pdb", {
             "name": "structure.pdb", "mimeType": "text/plain", "buffer": sample
         })
         page.wait_for_selector("canvas")
         assert page.inner_text("h1") == "structure"
         assert remote not in requests
-        page.fill("#notes", "Keep this question")
+        assert page.input_value("#notes") == "Keep this question"
+        assert page.input_value("#criteria") == "Cite sources"
+        assert page.input_value("#constraints") == "Use public evidence"
+        assert not page.locator("#sources").is_visible()
+        assert not page.locator("[data-check]").first.is_visible()
+        assert page.locator("#project-workflow button[type=submit]").is_disabled()
         page.click('[data-act="new"]')
         page.click('dialog [data-act="start"]')
         page.fill("#pdb", "1iep")
@@ -120,8 +128,11 @@ def check_workspace():
         page.fill("#project-name", "Study")
         page.fill("#start-id", "1IEP")
         page.fill("#start-question", "Is the submitted score reproducible?")
-        page.select_option("#start-goal", "review")
         page.click("#project-form button[type=submit]")
+        page.click(".project-records summary")
+        page.select_option("#objective", "review")
+        page.fill("#decision", "Keep this local note")
+        page.click(".project-records summary")
         page.fill("#criteria", "Both checks must pass")
         page.click('[data-act="import"]')
         sample_path = Path(__file__).resolve().parents[1] / "assets/example.json"
@@ -157,6 +168,8 @@ def check_workspace():
         page.wait_for_selector(".case-review")
         page.click('nav [data-act="home"]')
         assert page.input_value("#criteria") == "Both checks must pass"
+        assert not page.locator("#decision").is_visible()
+        assert page.input_value("#decision") == "Keep this local note"
         assert not errors, errors
         browser.close()
 

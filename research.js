@@ -137,28 +137,56 @@ export function researchView({ t, esc, icon, download, open }) {
     handle?.dispose()
     handle = null
   }
+  function projectDraft() {
+    const fields = $("#ask")?.elements
+    if(fields && (fields.question.value.length>3000 || fields.constraints.value.length>1000)) {
+      $("#problem").textContent=t(
+        "Saved briefs allow 3,000 characters for the question and 1,000 for constraints. Shorten them to open a project, or run the review directly.",
+        "项目文件最多保存 3000 字的问题和 1000 字的约束。请缩短后打开项目，或直接运行核查。",
+      )
+      return null
+    }
+    return {
+      notes: fields?.question.value ?? "",
+      constraints: fields?.constraints.value ?? "",
+      criteria: fields?.criteria.value ?? "",
+    }
+  }
+  function clearDraft() { pending = {} }
+  function readyForReview(data) {
+    return data?.format==="ligopt-research-1" && data.harness?.model==="gpt-5.5" &&
+      data.harness.authentication?.includes("api_key")
+  }
+  async function localInfo() {
+    const res = await fetch(api,{signal:AbortSignal.timeout(5000)})
+    if(!res.ok) throw Error("unavailable")
+    return res.json()
+  }
   function composer() {
     return `<div class="ask-wrap">
       <h1>${t("Ask a <em>research</em><br>question", "从<em>科研问题</em>开始")}</h1>
       <p>${hosted?t("Trace a PDB record to its paper and assess what the evidence supports.","从 PDB 记录追溯原始论文，评估研究证据能支持哪些结论。"):t("Review a saved run or trace a source.", "核查历史结果或追溯资料来源。")}</p>
       <form id="ask" class="ask">
         <textarea name="question" aria-label="${t("Question","研究问题")}" placeholder="${t("What does the evidence support?", "你想了解什么？")}" rows="3" maxlength="2400" required></textarea>
-        <details id="materials"><summary>${t("Add research materials","添加研究材料")}</summary>
+        <div class="material-grid brief-options">
+          <label>${t("Constraints","研究约束")}<input name="constraints" maxlength="800" placeholder="${t("Optional","可选")}"></label>
+          <label>${t("Success criteria","成功标准")}<input name="criteria" maxlength="1000" placeholder="${t("Optional","可选")}"></label>
+        </div>
+        <details id="materials"><summary>${t("Attach IDs or files","添加编号或文件")}</summary>
           <div class="material-grid">
             <label class="full">${t("Local archive","本机归档")}<select name="archive"><option value="">${t("Auto-match a single ID","按编号唯一匹配")}</option></select></label>
             ${[["target",t("Target ID","靶点编号")],["binder","Binder"],["ligand","Ligand"],["pmid","PMID"]].map(([k,v])=>`<label>${v}<input name="${k}" maxlength="${k==="pmid"?9:k==="target"?80:120}"></label>`).join("")}
             <label class="full">${t("Citation service · sends only the PMID","题录服务 · 仅发送 PMID")}<select name="provider"><option value="">${t("No citation lookup","不查询题录")}</option><option value="pubmed">PubMed</option><option value="semantic-scholar">Semantic Scholar</option></select></label>
             <label>PDB / ENT<input type="file" name="structure" accept=".pdb,.ent"></label>
             <label>CSV<input type="file" name="table" accept=".csv"></label>
-            <label class="full">${t("Constraints for review","研究约束")}<input name="constraints" maxlength="800"></label>
           </div>
           <small>${t("Files stay local. History stores the question, labels, checksums and summaries. Reattach files for a new check.", "文件留在本机。历史保留问题、名称、文件摘要和检查结果。重新检查时请再次选择附件。")}</small>
         </details>
         <div class="ask-controls">
           <div id="ask-model" hidden><strong>GPT-5.5</strong><small>${t("Metered API","API 按量计费")}</small></div>
-          <button type="submit" class="primary" disabled>${icon("play",15)}${t("Start review","开始核查")}</button>
+          <button type="submit" class="primary" disabled>${icon("play",15)}${t("Run workflow","运行工作流")}</button>
         </div>
-        <small id="agent-note" hidden>${t("GPT-5.5 receives your question, constraints and check outcomes. Attachments stay local.","GPT-5.5 会收到问题、约束和核查结论。附件留在本机。")}</small>
+        <small id="agent-note" hidden>${t("GPT-5.5 reviews your question, constraints, criteria and check results. Files stay local.","GPT-5.5 将核查问题、约束、成功标准和工具结果。附件留在本机。")}</small>
         <div id="ask-error" role="status"></div>
       </form>
       <div class="ask-examples"><a href="#harness" id="show-harness">Protein Harness</a>${button("ask-example",t("Try a saved run","试用归档复核"))}${button("ask-identity",t("Check P00520","核对 P00520"))}${button("show-history",t("History","任务历史"))}</div>
@@ -169,7 +197,7 @@ export function researchView({ t, esc, icon, download, open }) {
     const form = $("#ask"), fields = form.elements, submit = form.querySelector('[type="submit"]')
     const notify = msg => { if(form.isConnected) $("#ask-error").textContent=msg }
     fields.question.value = pending.question || ""
-    for (const k of ["target","binder","ligand","constraints","provider","pmid"]) fields[k].value = pending[k] || ""
+    for (const k of ["target","binder","ligand","constraints","criteria","provider","pmid"]) fields[k].value = pending[k] || ""
     $("#materials").open = !!pending.previous
     $("#ask-identity").onclick = () => { fields.question.value=t("Which organism does P00520 refer to?", "P00520 的物种和记录来源是什么？"); fields.question.focus() }
     $("#show-history").onclick=()=>{ $("#history-list").hidden=!$("#history-list").hidden }
@@ -193,7 +221,6 @@ export function researchView({ t, esc, icon, download, open }) {
       form.onsubmit=e=>{
         e.preventDefault()
         document.querySelector('[data-act="question"]').click()
-        $("#start-question").value=fields.question.value
       }
     }
     if(hosted) {
@@ -209,8 +236,8 @@ export function researchView({ t, esc, icon, download, open }) {
       }
       $("#materials small").textContent=t("Only counts leave this browser for CSV and PDB files. Public IDs may go to UniProt, RCSB, PubMed, Europe PMC or Crossref. History stays in this tab.","CSV 和 PDB 只发送统计值。公开编号可能发送至 UniProt、RCSB、PubMed、Europe PMC 或 Crossref。历史仅保存在本标签页。")
       $("#ask-model").hidden=$("#agent-note").hidden=false
-      $("#ask-model small").textContent=t("No API key needed","无需自备密钥")
-      $("#agent-note").textContent=t("GPT-5.5 reviews your question, constraints and returned evidence over multiple turns. Use public data only. Files stay in your browser.","GPT-5.5 将分轮读取问题、约束和核查结果。请仅填写公开信息，附件原文留在浏览器。")
+      $("#ask-model small").textContent=t("Evidence review","证据核查")
+      $("#agent-note").textContent=t("Use public information only. GPT-5.5 receives the brief and evidence. File contents stay in your browser.","GPT-5.5 将核查问题、约束、成功标准和证据。请仅填写公开信息，附件原文留在浏览器。")
       const example=document.createElement("button")
       example.type="button"
       example.className="bare"
@@ -233,10 +260,10 @@ export function researchView({ t, esc, icon, download, open }) {
       $("#history-list").innerHTML=recentReviews().map(r=>`<a href="#research/${esc(r.id)}"><span>${esc(r.question)}</span><small>${stamp(r.started)} · ${esc(label(r.status))}</small></a>`).join("")||t("No reviews in this tab.","本标签页暂无核查记录。")
       submit.disabled=false
     } else if (!local) { unavailable(); return }
-    else fetch(api,{signal:AbortSignal.timeout(5000)}).then(r=>r.json()).then(data=>{
+    else localInfo().then(data=>{
       if (!form.isConnected || data.format!=="ligopt-research-1") return unavailable()
       info=data
-      const ready=data.harness?.model==="gpt-5.5" && data.harness.authentication?.includes("api_key")
+      const ready=readyForReview(data)
       $("#ask-model").hidden=$("#agent-note").hidden=false
       if(!ready) notify(t("GPT-5.5 is unavailable. Check the local Harness configuration.","GPT-5.5 暂不可用，请检查本机 Harness 配置。"))
       for(const r of data.archives) {
@@ -248,44 +275,90 @@ export function researchView({ t, esc, icon, download, open }) {
       submit.disabled=!ready
     }).catch(unavailable)
     form.oninput=()=>{
-      for (const k of ["question","archive","target","binder","ligand","constraints","provider","pmid"]) pending[k]=fields[k].value
+      for (const k of ["question","archive","target","binder","ligand","constraints","criteria","provider","pmid"]) pending[k]=fields[k].value
     }
-    form.onsubmit=async e=>{
+    form.onsubmit=e=>{
       e.preventDefault()
-      if(submit.disabled) return
       const payload=Object.fromEntries(new FormData(form))
-      payload.engine="codex_api"
       payload.previous=pending.previous||""
-      submit.disabled=true
-      notify("")
-      try {
-        for(const k of ["structure","table"]) {
-          const file=fields[k].files[0]
-          if(file && file.size>(k==="table"?2000000:10000000)) throw Error("size")
-          payload[k]=file?await file.text():""
-        }
-        if(!form.isConnected) return
-        if(hosted) {
-          const input=cloudInput(payload)
-          await submitReview(input,id=>{
-            preview=payload.structure?{id,text:payload.structure}:null
-            pending={}
-            if(form.isConnected) open(id)
-          })
-          return
-        }
-        const res=await fetch(api,{method:"POST",headers:{"Content-Type":"application/json","X-LigOpt-Research":"1"},body:JSON.stringify(payload)})
-        if(!res.ok) throw Error()
-        const {id}=await res.json()
-        if(!validID.test(id)) throw Error()
-        preview=payload.structure?{id,text:payload.structure}:null
-        pending={}
-        if(form.isConnected) open(id)
-      } catch(err) {
-        if(hosted && err.message!=="size") return notify(label(Object.hasOwn(units,err.message)?err.message:"review_failed"))
-        notify(err.message==="size"?t("Limit CSV to 2 MB and PDB to 10 MB.","CSV 上限 2 MB，PDB 上限 10 MB。"):t("Could not start. Check the fields and local server.","无法启动，请核对输入和本机服务。"))
-      } finally { submit.disabled=false }
+      runWorkflow(form,submit,notify,payload,{structure:fields.structure.files[0],table:fields.table.files[0]})
     }
+  }
+
+  function bindProjectWorkflow(target, file) {
+    const form = $("#project-workflow"), submit = form.querySelector('[type="submit"]')
+    const note = $("#project-note"), question = $("#notes")
+    const notify = msg => { if(form.isConnected) $("#project-error").textContent=msg }
+    question.required=true
+    const unavailable=()=>{
+      note.textContent=t("Open Protein Harness locally to run a review. You can still save this brief.","请打开本机 Protein Harness 运行核查。当前仍可保存研究需求。")
+    }
+    if(hosted) {
+      note.textContent=t("GPT-5.5 checks the evidence. Use public data only. Only counts are sent for local files. Linked reports stay local.","GPT-5.5 将核查证据。请仅填写公开信息。本地文件仅发送统计值，关联报告留在本机。")
+      submit.disabled=false
+    } else if(local) {
+      note.textContent=t("Checking the local Harness…","正在连接本机 Harness…")
+      localInfo().then(data=>{
+        if(!readyForReview(data)) return unavailable()
+        note.textContent=t("GPT-5.5 reviews the brief and check results via the metered API. Files and linked reports stay local.","GPT-5.5 将通过按量计费的 API 核查需求和工具结果。文件和关联报告留在本机。")
+        submit.disabled=false
+      }).catch(unavailable)
+    } else unavailable()
+
+    form.onsubmit=e=>{
+      e.preventDefault()
+      // Only forward the visible brief and reference, never optional project records.
+      runWorkflow(form,submit,notify,{
+        question:question.value, constraints:$("#constraints").value, criteria:$("#criteria").value,
+        target:target.pdb||target.uniprot||"", pmid:"",
+      },{structure:file})
+    }
+  }
+
+  async function runWorkflow(form,submit,notify,payload,files) {
+    if(submit.disabled) return
+    const criteria=payload.criteria.trim()
+    delete payload.criteria
+    payload.question=payload.question.trim()
+    if(!payload.question) return notify(t("Enter a research question.","请输入研究问题。"))
+    // Both review APIs accept free text for the question and a separate constraints field.
+    if(criteria) payload.question+="\n\n"+t("Success criteria","成功标准")+"\n"+criteria
+    const limit=hosted?4800:2400
+    if([...payload.question].length>limit) return notify(t(
+      `Shorten the question and success criteria to ${limit} characters combined, including the heading.`,
+      `请缩短研究问题和成功标准，含标题最多 ${limit} 个字符。`))
+    if([...payload.constraints].length>(hosted?1200:800)) return notify(t(
+      "Shorten the constraints to fit this review service.","研究约束超出当前服务的长度限制，请缩短。"))
+    payload.engine="codex_api"
+    submit.disabled=true
+    notify("")
+    try {
+      for(const k of ["structure","table"]) {
+        const file=files[k]
+        if(file && file.size>(k==="table"?2000000:10000000)) throw Error("size")
+        payload[k]=file?await file.text():""
+      }
+      if(!form.isConnected) return
+      if(hosted) {
+        const input=cloudInput(payload)
+        await submitReview(input,id=>{
+          preview=payload.structure?{id,text:payload.structure}:null
+          pending={}
+          if(form.isConnected) open(id)
+        })
+        return
+      }
+      const res=await fetch(api,{method:"POST",headers:{"Content-Type":"application/json","X-LigOpt-Research":"1"},body:JSON.stringify(payload)})
+      if(!res.ok) throw Error()
+      const {id}=await res.json()
+      if(!validID.test(id)) throw Error()
+      preview=payload.structure?{id,text:payload.structure}:null
+      pending={}
+      if(form.isConnected) open(id)
+    } catch(err) {
+      if(hosted && err.message!=="size") return notify(label(Object.hasOwn(units,err.message)?err.message:"review_failed"))
+      notify(err.message==="size"?t("Limit CSV to 2 MB and PDB to 10 MB.","CSV 上限 2 MB，PDB 上限 10 MB。"):t("Could not start. Check the fields and local server.","无法启动，请核对输入和本机服务。"))
+    } finally { submit.disabled=false }
   }
   function page() {
     return `<section class="run-desk">
@@ -747,5 +820,5 @@ export function researchView({ t, esc, icon, download, open }) {
     }
     sync()
   }
-  return { composer,bindComposer,dispose,page,bind,harnessPage,bindHarness }
+  return { composer,bindComposer,bindProjectWorkflow,projectDraft,clearDraft,dispose,page,bind,harnessPage,bindHarness }
 }

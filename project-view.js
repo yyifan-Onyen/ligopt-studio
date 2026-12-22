@@ -14,10 +14,9 @@ export function projectView({ t, esc, icon, button, picture, checks, rows }) {
   <span class="select"><select id="${id}">${objectives.map((key) => `<option value="${key}" ${key === selected ? "selected" : ""}>${label(key)}</option>`).join("")}</select>${icon("chevron-down", 16)}</span></label>`
   function setup() {
     return `<form id="project-form" class="brief-form">
-  <label class="form-label">${t("Project name", "项目名称")}<input id="project-name" required maxlength="120" placeholder="${t("Name this study", "为项目命名")}"></label>
-  ${goalSelect("start-goal", "scope")}
+  <label class="form-label">${t("Project name · optional", "项目名称 · 可选")}<input id="project-name" maxlength="120" placeholder="${t("Name this study", "为项目命名")}"></label>
   <label class="form-label">${t("PDB or UniProt ID · optional", "PDB 或 UniProt 编号 · 可选")}<input id="start-id" autocomplete="off" maxlength="10" spellcheck="false" placeholder="${t("For lookup and report matching", "用于查询和关联报告")}"></label>
-  <label class="form-label">${t("Research question", "研究问题")}<textarea id="start-question" required maxlength="3000" placeholder="${t("What decision should this review inform?", "这次审查要帮助团队做出什么决定？")}"></textarea></label>
+  <label class="form-label">${t("Research question", "研究问题")}<textarea id="start-question" required maxlength="3000" placeholder="${t("What would you like to find out?", "你想解决什么问题？")}"></textarea></label>
   <span id="setup-error" role="alert" class="warn"></span>
   <button type="submit" class="primary">${t("Create project", "创建项目")}${icon("chevron-right", 16)}</button></form>`
   }
@@ -33,19 +32,25 @@ export function projectView({ t, esc, icon, button, picture, checks, rows }) {
     `<label class="form-label">${name}<textarea id="${id}" maxlength="${limit}" placeholder="${placeholder}">${esc(v)}</textarea></label>`
   function intake(target, report, viewer, hasModel) {
     return `<div class="split intake-grid">${viewer}
-   <section class="card pad project-form">
-     <h2>${icon("clipboard-check", 20)}${t("Research brief", "研究需求")}</h2>
-     ${goalSelect("objective", target.objective || "scope")}
-     ${field("notes", t("Research question", "研究问题"), t("Which question should the team answer?", "团队需要回答什么问题？"), 3000, target.notes)}
-     ${field("criteria", t("Decision criteria", "判断标准"), t("What evidence would support the decision?", "需要哪些证据才能做出判断？"), 1000, target.criteria)}
+   <form id="project-workflow" class="card pad project-form">
+     <h2>${icon("workflow", 20)}${t("Research brief", "研究需求")}</h2>
+     ${field("notes", t("Research question", "研究问题"), t("What would you like to find out?", "你想解决什么问题？"), 3000, target.notes)}
+     ${field("constraints", t("Constraints", "研究约束"), t("What should stay unchanged? (optional)", "哪些条件必须保持不变？（可选）"), 1000, target.constraints)}
+     ${field("criteria", t("Success criteria", "成功标准"), t("What would count as success? (optional)", "什么样的结果才算成功？（可选）"), 1000, target.criteria)}
      <div class="project-controls">
-      ${report ? `<span class="badge">${icon("circle-check", 15)}${t("Run linked", "已关联报告")}</span>` : button("import", "upload", t("Link report", "关联报告"), "bare accent")}
+       <button type="submit" class="primary" disabled>${icon("play", 15)}${t("Run workflow", "运行工作流")}</button>
+       ${report ? `<span class="badge">${icon("circle-check", 15)}${t("Run linked", "已关联报告")}</span>` : button("import", "upload", t("Link report", "关联报告"), "bare accent")}
      </div>
-   </section></div>
+     <small id="project-note"></small>
+     <div id="project-error" class="warn" role="status"></div>
+   </form></div>
    ${report ? `<div class="project-controls project-id"><span class="sub">${t("Linked report", "已关联报告")} · ${esc([report.pdb, report.uniprot].filter(Boolean).join(" · "))}</span>${button("detach", "x", t("Unlink report", "取消关联"), "bare accent")}</div>` : target.structure_sha256 && !target.uniprot && !target.pdb && hasModel ? button("identify", "fingerprint", t("Add identifier", "添加靶点编号"), "project-id") : ""}
+   <details class="project-records">
+   <summary>${t("Optional project records", "项目记录（可选）")}</summary>
    <div class="support case-details">
    <section class="card pad intake"><h2>${icon("list-ordered", 20)}${t("Expert checklist", "专家确认")}<span id="count"></span></h2>
-     <p class="sub">${t("For project scoping. Confirm these items with the scientist.", "用于新项目评估。请与领域专家核对以下各项。")}</p>
+     ${goalSelect("objective", target.objective || "scope")}
+     <p class="sub">${t("These notes are for your project summary. They are excluded from workflow requests.", "这些记录仅用于项目摘要，不会随工作流请求发送。")}</p>
      ${checks()
        .map(
          (v, i) =>
@@ -55,7 +60,6 @@ export function projectView({ t, esc, icon, button, picture, checks, rows }) {
      <div class="status" id="status" role="status"></div>
    </section>
    <section class="card pad project-form"><h2>${icon("library-big", 20)}${t("Evidence & decisions", "证据与决策")}</h2>
-     ${field("constraints", t("Constraints", "研究约束"), t("Scope, exclusions and unresolved assumptions", "适用范围、排除项和待核实的假设"), 1000, target.constraints)}
      ${field("sources", t("Evidence sources", "证据来源"), t("Dataset versions, publications or reference IDs", "数据版本、文献或记录编号"), 1000, target.sources)}
      ${field("decision", t("Expert decision", "专家意见"), t("Decision, rationale and limitations", "结论、理由和局限性"), 2000, target.decision)}
      <div id="training-fields" ${target.objective === "training" ? "" : "hidden"}>
@@ -63,8 +67,7 @@ export function projectView({ t, esc, icon, button, picture, checks, rows }) {
        <label class="check"><input id="examples" type="checkbox" ${target.examples ? "checked" : ""}>${t("Expert-reviewed training examples exist", "已有专家审核的训练样本")}</label>
      </div>
    </section></div>
-   <section class="project-footer"><span>${icon("shield-check", 16)}${t("Save the brief before leaving. Design runs are managed separately.", "离开前请保存需求。计算任务在配体设计页单独管理。")}</span>
-   ${button("review", "scan", t("Review project", "审查项目"), "primary")}</section>`
+   </details>`
   }
   function issues() {
     return {

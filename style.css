@@ -2571,9 +2571,7 @@ input[type="checkbox"] {
 .form-label input::placeholder {
   color: #817365;
 }
-.project-controls,
-.project-footer,
-.project-footer > span {
+.project-controls {
   display: flex;
   align-items: center;
   gap: 14px;
@@ -2611,14 +2609,41 @@ input[type="checkbox"] {
 .project-reference #problem:empty {
   display: none;
 }
-.project-footer {
-  margin: 22px 0;
-  justify-content: space-between;
+#project-workflow {
+  gap: 13px;
 }
-.project-footer > span {
+#project-workflow :is(#constraints, #criteria) {
+  min-height: 62px;
+  height: 64px;
+}
+#project-note {
+  font-size: 0.8rem;
+  line-height: 1.45;
   color: var(--muted);
-  font-size: 0.88rem;
-  gap: 7px;
+}
+#project-error:empty {
+  display: none;
+}
+#project-workflow button:disabled {
+  opacity: .55;
+  cursor: not-allowed;
+}
+.project-records {
+  margin: 20px 0;
+  border-top: 1px solid var(--border);
+}
+.project-records summary {
+  cursor: pointer;
+  padding: 15px 0;
+  color: var(--muted);
+  font-size: .92rem;
+  font-weight: 550;
+}
+.project-records summary:hover {
+  color: var(--accent);
+}
+.project-records .form-label:has(#objective) {
+  margin: 16px 0;
 }
 .project-id {
   margin-top: 14px;
@@ -3215,6 +3240,7 @@ dialog .paired-review h2 { display: none; }
 .ask textarea { display: block; resize: vertical; width: 100%; border: 0; outline: none; padding: 4px 0; min-height: 82px; color: var(--ink); background: transparent; font: inherit; line-height: 1.55 }
 .ask summary, .run-desk summary { color: var(--accent); font-size: 13px; font-weight: 550; cursor: pointer; padding: 6px 0 }
 .material-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; padding: 12px 0 }
+.brief-options { border-top: 1px solid var(--border); padding: 10px 0 5px }
 .material-grid .full { grid-column: 1/-1 }
 .material-grid label { color: var(--muted); font-size: 12px; min-width: 0 }
 .material-grid input, .material-grid select, #structure-panel select { appearance: auto; padding: 8px; margin-top: 3px; font: inherit; font-size: 13px; color: var(--ink); border: 1px solid var(--border); border-radius: 8px; width: 100%; background: #fff }

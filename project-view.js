@@ -177,7 +177,7 @@ export function projectView({ t, esc, icon, button, picture, checks, rows }) {
      <small>${label(b.objective)} · ${esc(b.target)}</small>
      <h1>${title}${pending ? ` <span class="total">${pending}</span>` : ""}</h1>
      <p>${summarize[b.objective]}</p>
-     <div class="project-controls">${button("print", "file-down", t("Print / Save PDF", "打印或保存 PDF"), "primary")}${!r ? button("import", "upload", t("Link report", "关联报告")) : button("tools", "list-ordered", t("View trace", "查看记录"))}</div>
+     <div class="project-controls">${button("print", "file-down", t("Print / Save PDF", "打印或保存 PDF"), "primary")}${!r ? button("import", "upload", t("Link report", "关联报告")) : button("trace", "list-ordered", t("View trace", "查看记录"))}</div>
     </div>${picture(pending ? 7 : 6)}
    </div>
    ${metric}

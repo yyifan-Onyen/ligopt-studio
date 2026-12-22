@@ -6,7 +6,7 @@ Start with a scientist's question or a protein record. LigOpt Studio keeps the q
 
 ## Start a review on GitHub Pages
 
-Enter a research question in English or Chinese and select **Run workflow**. You can add constraints, success criteria, a structure or data. The workflow opens a live evidence review. Ligand design has a separate entry point. No sign-in, installation or personal API key is required. Try “Which organism does P00520 refer to?” or open the [recorded example](https://yyifan-onyen.github.io/ligopt-studio/#research/public).
+Enter a research question in English or Chinese and select **Run workflow**. You can add constraints, success criteria, a structure or data. The workflow opens a live evidence review. No sign-in, installation or personal API key is required. Try “Which organism does P00520 refer to?” or open the [recorded example](https://yyifan-onyen.github.io/ligopt-studio/#research/public).
 
 Select **Try 3K1K** to trace a PDB entry to its primary publication. A question can include a PDB ID, UniProt accession, PMID or DOI. The service can discover linked publication IDs from the entry. GPT-5.5 selects checks, receives results and can revise the plan. It writes an assessment citing successful events when evidence is available. Missing inputs or unsupported requests can stop at planning. Select an evidence number to highlight its entry in Agent activity. Export the trajectory to review the full event history.
 
@@ -19,18 +19,6 @@ The latest 20 reviews can be reopened in the same tab when session storage is en
 ## Companion research checkout
 
 The sections below describe optional features in the separate research checkout. The hosted review works without this checkout.
-
-## Design from one target
-
-Run `ligopt studio` in the companion research checkout or `bash scripts/start_studio.sh` from its root. Open [Design on this computer](http://127.0.0.1:8765/#design). The optional `--web-root` flag accepts a separate checkout of this frontend.
-
-1. Enter one PDB ID, UniProt accession or local library name, or choose a full-atom PDB file. Select **Run local design**. The server stores the submitted structure and the run on the same computer. Public identifiers may be looked up at UniProt and RCSB. Uploaded structures do not trigger public lookups.
-2. Prepared development tasks supply their own box and starter. For new structures the workflow uses a single rigid protein chain. It proposes a site from a bound group or estimates a cavity, then screens four starters. For estimated sites, inspect the candidate centers and the separation between the two geometric estimates. Agreement cannot establish accuracy. Check chain selection and omitted waters, metals and cofactors before interpreting a ranking.
-3. Choose a local search strategy. **Staged** generates up to 64 single edits, filters duplicates and constraint violations, then picks up to 16 new molecules for docking based on site, fragment and fingerprint diversity. **Smaller shortlist** caps this at 8. **Multi-round** is experimental. It splits up to 64 edits across three rounds (32, 20, 12) and allocates 8, 5 and 3 docking slots. The next round edits up to two top scorers from the previous round. Unscored eligible molecules from earlier rounds fill vacancies. All scored candidates compete together. Up to three candidates clearing the cutoff advance to a second seed with the same baseline. Each must clear the cutoff twice. The largest lower gain wins, with ties resolved by first gain then ID. If none qualifies, the starter stays. **Step by step** follows the current leader without a finalist stage. Staged and Multi-round allow 31 total dockings each, Smaller shortlist allows 23 and Step by step allows 15, including starter selection and review.
-4. In **Search rounds**, check the generation and docking rounds separately. Select a parent, a scored molecule or a member of the final lineage to inspect its pose without changing the locked result. Open **Inspect exclusions and finalist scores** to see the counts and score comparisons. Molecules dropped before docking have no score. Select a molecule to rotate its search pose or download the corresponding SDF. After selection AutoDock Vina repeats the same comparison with three preselected seeds at fixed search effort. The summary shows the lowest repeat gain. The table shows each pair, the median and range, ranking reversals and starting-pose RMSD when a reference is available. A score pass requires a new molecule and gains meeting the cutoff in each applicable selection round and all three repeats. Binding remains experimentally unverified. Older single-repeat designs carry a separate label.
-5. **Save with structures** downloads `design.json`, including the backbone, poses and SMILES. **Export report** downloads the limited `ligopt-review-1` summary. A static site can open saved results without a server. Running new calculations requires the local companion. Keep private results out of public assets.
-
-The companion stores a separate `trajectory_index.json` with the local run. It records the policy, event counts, file digests and combined score verdict. The training label remains unset. A successful search can still fail the repeats.
 
 ## Review a project
 
@@ -49,10 +37,10 @@ ligopt review-project ligopt-brief.json --run RUN_DIR --assays split.csv --outpu
 
 ## What you can do
 
-- **Workspace** starts with an empty target field. Enter a UniProt accession or a four-character PDB identifier, or drop one local `.pdb` or `.ent` file up to 10 MB. UniProt lookups show the species and linked structures. The viewer displays a Cα cartoon of the longest protein chain in the first model, restricted to mapped chains when available. **Open a structure** is a viewer only. Close it to return to your draft and attachments. It leaves the research question, project and design inputs unchanged.
-- **Try an example** opens the archived ABL1 run and its [1IEP](https://www.rcsb.org/structure/1IEP) crystal reference. Toggle a series to isolate it. Select the verdict to inspect both baselines and seeds. Typing `1IEP` yourself opens a fresh project without loading the example scores.
+- **Workspace** starts with an empty target field. Enter a UniProt accession or a four-character PDB identifier, or drop one local `.pdb` or `.ent` file up to 10 MB. UniProt lookups show the species and linked structures. The viewer displays a Cα cartoon of the longest protein chain in the first model, restricted to mapped chains when available. **Open a structure** is a viewer only. Close it to return to your draft and attachments. It leaves the research question and project unchanged.
+- **Try an example** opens the archived ABL1 run and its [1IEP](https://www.rcsb.org/structure/1IEP) crystal reference. Toggle a series to isolate it. Select the verdict to inspect both baselines and seeds. Typing `1IEP` yourself opens the structure viewer without loading the example scores.
 - **[Tool library](https://yyifan-onyen.github.io/ligopt-studio/#tools)** combines LigOpt’s 17 report tools with a bilingual index of research software, models, data resources, metrics and experimental methods. Select a source or a stage, search names and aliases, then open an entry to check the original paper and page. The illustrated shortcuts on the home page represent the 17 LigOpt tools.
-- **Open file** reads `ligopt-intake-1`, `ligopt-project-1` and `ligopt-review-1` JSON files. [A sample report](assets/example.json) documents the last format. The CLI and research archives are maintained separately.
+- **Open file** reads `ligopt-intake-1`, `ligopt-project-1` and `ligopt-review-1` JSON files. [A sample report](assets/example.json) documents the last format. Older `ligopt-design-1` archives open as read-only reports. The CLI and research archives are maintained separately.
 
 The optional ABL1 example replays recorded decisions. Its repeat run used the same scoring engine with a different seed. Computational results alone cannot establish experimental activity. No new models are trained on the site.
 
@@ -96,8 +84,6 @@ node --test tests/*.test.js
 ```
 
 For the optional browser regression check, run `python3 tests/workspace.py` with Python Playwright and Chromium available while the local server is running on port 8080. It uses a local fixture for the RCSB response.
-
-To exercise a real local job, start the companion server on port 8765. From this frontend directory run `python3 tests/design_browser.py ../data/demo/1iep_receptorH.pdb` with Playwright and Chromium. This checks the ligand-free path, reload during a job, pose download, result import and opening a score report.
 
 ## Sources
 

@@ -21,12 +21,13 @@ def check(url, archives):
             history = r["funnel"]["rounds"]
             assert history
             page.set_viewport_size({"width": 360 if i % 2 else 1280, "height": 900})
-            page.set_input_files("#design-open", archive)
-            page.wait_for_selector(".round-choice, .design-error")
-            assert not page.locator(".design-error").count(), archive
+            page.click('[data-act="import"]')
+            page.set_input_files("#json", archive)
+            page.wait_for_selector(".round-choice, #import-error:not(:empty)")
+            assert page.is_visible(".round-choice"), archive
             assert page.locator(".round-step").count() == len(history)
             assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
-            links = page.locator(".round-choice [data-lineage]").all_inner_texts()
+            links = page.locator(".round-choice .lineage b").all_inner_texts()
             expected = [r["selected"]]
             parents = {x["id"]: x["parent"] for row in history for x in row["picked"]}
             while expected[0] != r["baseline"]:
@@ -41,12 +42,10 @@ def check(url, archives):
                 )
                 text = page.inner_text(".round-choice")
                 assert f"Generated in round {source} · Docked in round {docked}" in text
-            page.locator(".round-choice [data-lineage]").first.click()
-            assert r["baseline"] in page.inner_text(".design-viewer")
             with page.expect_download() as result:
-                page.click('[data-act="design-report"]')
+                page.click('[data-act="export"]')
             assert json.loads(result.value.path().read_text()) == r
-            page.click('[data-act="restart-design"]')
+            page.click('[data-act="new"]')
         assert not (errors or outbound), (errors, outbound)
         browser.close()
 
@@ -56,6 +55,6 @@ if __name__ == "__main__":
     parser.add_argument(
         "archives", nargs="+", type=Path, help="One or more saved design.json files"
     )
-    parser.add_argument("--url", default="http://127.0.0.1:8080/#design")
+    parser.add_argument("--url", default="http://127.0.0.1:8080/")
     args = parser.parse_args()
     check(args.url, args.archives)

@@ -1,5 +1,5 @@
 import { researchView } from "./research.js"
-import { designView, funnelPanel, reviewTable } from "./design.js"
+import { readDesign, funnelPanel, reviewTable } from "./design.js"
 import { projectView } from "./project-view.js"
 import {
   idPattern,
@@ -82,36 +82,25 @@ function show(title, body) {
 }
 
 let draftID = "", previewRecord = null
-const design = designView({
-  t, esc, icon, button, download,
-  refresh: () => { if (tab === "design") render() },
-  canShow: () => !target,
-  showReport: (run) => setReport(run),
-})
 const research = researchView({t, esc, icon, download, open(id) {
   history.replaceState(null, "", location.pathname + location.search + (id ? "#research/" + id : ""))
   if (!id) { target=null; report=null; model=null }
   navigate(id ? "research" : "home")
 }})
 const structureFiles = new WeakMap()
-function launchDesign() {
-  const file = model && structureFiles.get(model)
-  design.prepare(file ? "" : target?.pdb || target?.uniprot || "", file)
-  navigate("design")
-}
 const blank = () => !target && !report
 function top() {
   document.documentElement.lang = zh ? "zh-CN" : "en"
   const first = blank()
+  const active = tab === "tools" ? "tools" : "home"
   $("#nav").innerHTML = `<div class="container nav">
     <button class="logo bare" data-act="home" aria-label="LigOpt · ${t("Workspace", "工作台")}"><img alt="" src="./assets/mark.svg">LigOpt</button>
     <nav>${[
       ["home", "layout-dashboard", t("Workspace", "工作台")],
-      ["design", "flask-conical", t("Design", "配体设计")],
-      ["tools", "shapes", report ? t("Tool trace", "工具记录") : t("Tool library", "工具库")],
+      ["tools", "shapes", t("Tool library", "工具库")],
     ]
       .map(([key, id, label]) =>
-        button(key, id, label, tab === key ? "active" : "", tab === key ? 'aria-current="page"' : ""),
+        button(key, id, label, active === key ? "active" : "", active === key ? 'aria-current="page"' : ""),
       )
       .join("")}</nav>
     <div class="actions">${button("lang", "globe", zh ? "EN" : "中文", "bare language")}${ib("help", "circle-help", t("Guide", "使用说明"))}<span class="sep"></span>${first ? button("import", "folder-open", t("Open file", "打开文件"), "dark") : button("new", "plus", t("New project", "新项目"), "primary")}</div>
@@ -270,7 +259,6 @@ function heading() {
  <span class="badge">${icon(target ? "clipboard-check" : isDemo ? "history" : "folder-open", 14)}${target ? t("Project", "研究项目") : isDemo ? t("Demo replay", "演示回放") : t("Local report", "本地报告")}</span></div>
  <div class="meta">${meta.map((m) => `<span>${m}</span>`).join("")}</div></div>
  <div class="actions">
- ${target && !report && (target.pdb || target.uniprot || (model && structureFiles.has(model))) ? button("launch-design", "flask-conical", t("Design ligands", "设计配体"), "ai") : ""}
  ${report?.insights ? button("ai", "sparkles", t("AI review", "AI 解读"), "ai") : ""}
  ${target ? (tab === "review" ? button("home", "clipboard-check", t("Edit brief", "编辑需求")) : button("review", "scan", t("Project summary", "项目摘要"))) : report.pdb || report.uniprot ? button("fromRun", "clipboard-check", t("Create project", "创建项目")) : ""}
  ${!target ? button("import", "upload", t("Open file", "打开文件")) : ""}
@@ -652,7 +640,7 @@ function showTool(key, order) {
 function workflow() {
   return `<section class="card workflow">
  <div class="head"><h2>${icon("workflow", 20)}${t("Workflow", "工作流程")} <span class="divider">${report.calls.length} ${t("tool calls", "次工具调用")}</span></h2>
- ${button("tools", "list-ordered", t("View trace", "查看记录"), "bare accent")}</div>
+ ${button("trace", "list-ordered", t("View trace", "查看记录"), "bare accent")}</div>
  <div class="stages">${stages
    .map(({ image }, k) => {
      const calls = report.calls.filter((c) => toolInfo(c.tool).stage === k)
@@ -705,7 +693,7 @@ function trace() {
      ? `<h2>${icon("workflow", 21)}${t("Tool trace", "工具记录")}</h2>
  <div class="seg">${button("timeline", "", t("Timeline", "时间线"), mode === "timeline" ? "chosen" : "")}${button("catalog", "", t("All tools", "全部工具"), mode === "catalog" ? "chosen" : "")}</div>`
      : `<h1>${t("Tool library", "工具库")} <span class="total" aria-live="polite">${total}</span></h1>
-       ${report ? button("tools", "chevron-left", t("Tool trace", "工具记录"), "bare accent") : ""}`
+       ${report ? button("trace", "chevron-left", t("Tool trace", "工具记录"), "bare accent") : ""}`
  }</div>
  ${
    !browsing
@@ -913,7 +901,7 @@ function importRun() {
     : t("Open a project or run", "打开项目或报告")
   show(
     title,
-    `<p>${linking ? t("Choose one or more run reports. The browser checks shared PDB and UniProt IDs. When several match, you choose the run.", "可选择一份或多份运行报告，浏览器按 PDB 和 UniProt 编号匹配。多份匹配时由你选择。") : t("Reopen a project, brief, design.json or run report. Files are read in this browser only.", "可打开已保存的项目、项目需求、design.json 或运行报告。文件仅在浏览器中读取。")}</p>
+    `<p>${linking ? t("Choose one or more run reports. The browser checks shared PDB and UniProt IDs. When several match, you choose the run.", "可选择一份或多份运行报告，浏览器按 PDB 和 UniProt 编号匹配。多份匹配时由你选择。") : t("Reopen a project, brief or run report. Files are read in this browser only.", "可打开已保存的项目、研究需求或运行报告。文件仅在浏览器中读取。")}</p>
  <label class="file">${icon("file-json", 22)}${t("Choose JSON file", "选择 JSON 文件")}<input id="json" type="file" ${linking ? "multiple" : ""} accept=".json,application/json"></label>
  <p class="warn" id="import-error" role="alert"></p><div id="matches"></div>
  <details><summary>${t("Local archive review", "本地归档审查")}</summary>
@@ -976,14 +964,15 @@ function importRun() {
           .querySelectorAll("button")
           .forEach((button, i) => (button.onclick = () => choose(results[i])))
         list.querySelector("button").focus()
-      } else if (raw?.format === "ligopt-design-1") {
-        design.open(raw)
-        modal.close()
-        navigate("design")
-      } else if (raw?.format === "ligopt-review-1") {
-        const parsed = readReport(raw)
+      } else if (raw?.format === "ligopt-design-1" || raw?.format === "ligopt-review-1") {
+        const archive = raw.format === "ligopt-design-1" ? readDesign(raw) : null
+        const parsed = archive ? archive.report : readReport(raw)
+        let reference = null
+        if (archive?.backbone) {
+          try { reference = parsePDB(archive.backbone) } catch { /* The report is still readable. */ }
+        }
         const digest = await fingerprint(file)
-        if (active()) setReport(parsed, null, { report: digest })
+        if (active()) setReport(parsed, reference, { report: digest })
       } else {
         const project = readProject(raw)
         target = restoreTarget(project.brief, project.provenance)
@@ -1029,7 +1018,6 @@ function importRun() {
 
 function render() {
   research.dispose()
-  design.dispose()
   hideTip()
   if (preview.open) closePreview()
   else resetViewer()
@@ -1044,12 +1032,6 @@ function render() {
   if (tab === "research") {
     app.innerHTML = research.page()
     research.bind(location.hash.split("/")[1])
-    return
-  }
-  if (tab === "design") {
-    app.innerHTML = design.page()
-    design.bind()
-    design.connect()
     return
   }
   const content =
@@ -1095,9 +1077,6 @@ function navigate(dest) {
     history.replaceState(null, "", location.pathname + location.search)
   if (location.hash.startsWith("#tools") && (dest !== "tools" || mode !== "library"))
     history.replaceState(null, "", location.pathname + location.search)
-  if (dest === "design" || location.hash.startsWith("#design")) {
-    history.replaceState(null, "", location.pathname + location.search + (dest === "design" ? "#design" : ""))
-  }
   tab = dest
   render()
   window.scrollTo(0, 0)
@@ -1387,7 +1366,7 @@ function help() {
   show(
     t("Using LigOpt", "使用 LigOpt"),
     `<h3>${t("Start with a question or a protein", "从研究问题或靶点开始")}</h3>
-    <p>${t("Enter a research question. Add a structure, constraints or success criteria if helpful. Run workflow starts an evidence review. Design is a separate workspace. Save your brief to reopen it later.", "输入研究问题，按需添加结构、研究约束和成功标准。点击“运行工作流”开始核查证据。配体设计有独立入口。保存需求后可重新打开。")}</p>
+    <p>${t("Enter a research question. Add a structure, constraints or success criteria if helpful. Run workflow starts an evidence review. Save your brief to reopen it later.", "输入研究问题，按需添加结构、研究约束和成功标准。点击“运行工作流”开始核查证据。保存需求后可重新打开。")}</p>
     <p>${t("Enter a four-character PDB ID to open a public structure, or a UniProt accession to see the protein record and choose a linked structure. Lookups send the identifier to RCSB PDB or UniProt.", "输入四位 PDB 编号可查看公开结构，输入 UniProt 主编号可查看蛋白记录并选择关联结构。查询时会向相应的公开数据库发送编号。")}</p>
     <p>${t("Drop a .pdb or .ent file up to 10 MB. Drag to rotate the structure and scroll to zoom. Close the viewer to return to your question.", "可拖入不超过 10 MB 的 .pdb 或 .ent 文件。拖动可旋转结构，滚轮可缩放。关闭查看器即可返回原来的研究问题。")}</p>
     <h3>${t("Explore the tools", "浏览工具")}</h3>
@@ -1428,8 +1407,6 @@ function series(btn) {
   toggle(btn, btn.getAttribute("aria-pressed") !== "true")
 }
 const actions = {
-  design: () => navigate("design"),
-  "launch-design": launchDesign,
   question: startQuestion,
   review: () => navigate("review"),
   print: () => window.print(),
@@ -1486,7 +1463,8 @@ const actions = {
   close: () => modal.close(),
   export: saveProject,
   home: () => openTab("home"),
-  tools: () => report ? openTab("tools") : openLibrary(),
+  tools: () => openLibrary(),
+  trace: () => openTab("tools"),
   in: () => viewerHandle.resize(1.2),
   out: () => viewerHandle.resize(1 / 1.2),
   reset: () => viewerHandle.reset(),
@@ -1534,21 +1512,12 @@ window.addEventListener("hashchange", followLibraryLink)
 modal.addEventListener("close", () => {
   if (!modal.open) modal.replaceChildren()
 })
-if (/^#design(?:\/[a-f0-9]{32})?$/.test(location.hash)) {
-  tab = "design"
-  design.restore(location.hash.split("/")[1])
-}
-window.addEventListener("hashchange", () => {
-  if (!/^#design(?:\/[a-f0-9]{32})?$/.test(location.hash)) return
-  cancelPending()
-  tab = "design"
-  const key = location.hash.split("/")[1]
-  if (key) design.restore(key)
-  else design.prepare("", null)
-  render()
-  window.scrollTo(0, 0)
-})
 function followResearchLink() {
+  if (/^#design(?:\/|$)/.test(location.hash)) {
+    history.replaceState(null, "", location.pathname + location.search)
+    openTab("home")
+    return true
+  }
   if (/^#harness(?:\/[0-9a-f]{32})?$/.test(location.hash)) {
     navigate("harness")
     return true

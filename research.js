@@ -513,7 +513,6 @@ export function researchView({ t, esc, icon, download, open }) {
       ${findings.map(f=>`<p>${esc(verdict(f))} <button class="bare accent" data-jump="${f.evidence}">${t("Evidence","证据")} #${f.evidence}</button></p>`).join("")}
       ${gaps.filter(g=>!findings.some(f=>f.verdict===g)).map(g=>`<p>${esc(label(g))}</p>`).join("")}
       ${row.data.reason?`<p>${esc(label(row.data.reason))}</p>`:""}
-      ${first.data.workflow && row.status==="completed"?`<a href="#design/${current}">${t("View design","查看设计结果")}</a>`:""}
       <small>${t("This review establishes neither experimental activity nor permission to train.", "本次核查不提供实验活性证明或训练授权。")}</small>`
   }
   function append(row,generation) {

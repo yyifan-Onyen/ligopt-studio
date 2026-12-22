@@ -24,8 +24,9 @@ def check_workspace():
         def check_navigation():
             assert page.locator("nav [data-act]").evaluate_all(
                 "(items) => items.map(item => item.dataset.act)"
-            ) == ["home", "design", "tools"]
-            assert not page.locator('[data-act="data"]').count()
+            ) == ["home", "tools"]
+            assert not page.locator('[data-act="data"], [data-act="design"], [data-act="launch-design"], a[href^="#design"]').count()
+            assert page.inner_text('nav [data-act="tools"]') in ("Tool library", "工具库")
             assert not any(text in page.inner_text("body") for text in ("Data audit", "数据审查", "Audit data"))
 
         check_navigation()
@@ -129,6 +130,9 @@ def check_workspace():
         page.wait_for_selector(".score")
         check_navigation()
         assert "Demo replay" in page.inner_text("main")
+        page.click('nav [data-act="tools"]')
+        page.wait_for_selector(".library-page")
+        page.click('nav [data-act="home"]')
         page.click('.stages [data-stage="4"]')
         assert page.locator(".tool").get_attribute("data-key") == "search_assay_evidence"
         assert "Prior assays only" in page.inner_text("main")
@@ -141,7 +145,7 @@ def check_workspace():
         page.click('[data-source="claude"]')
         page.fill("#query", "RFdiffusion3")
         assert page.locator(".reference-card").count() == 1
-        page.click('.library-page [data-act="tools"]')
+        page.click('.library-page [data-act="trace"]')
         page.click('[data-act="catalog"]')
         assert page.locator(".tool").count() == 17
         assert not page.locator(".reference-card").count()
@@ -151,6 +155,7 @@ def check_workspace():
         page.fill("#start-id", "1IEP")
         page.fill("#start-question", "Is the submitted score reproducible?")
         page.click("#project-form button[type=submit]")
+        check_navigation()
         page.click(".project-records summary")
         page.select_option("#objective", "review")
         page.fill("#decision", "Keep this local note")

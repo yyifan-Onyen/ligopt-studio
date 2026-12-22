@@ -4,12 +4,38 @@
 
 Start with a scientist's question or a protein record. LigOpt Studio keeps the question, evidence and review together in an editable local project. The interface supports English and Simplified Chinese.
 
+## Start a review on GitHub Pages
+
+Ask a question in English or Chinese, add optional materials and select **Start review**. No sign-in, installation or personal API key is required. Try “Which organism does P00520 refer to?” or open the [recorded example](https://yyifan-onyen.github.io/ligopt-studio/#research/public).
+
+The owner pays for GPT-5.5 through an independently hosted service. A model selects from a fixed list of read-only checks. The service validates the plan, contacts UniProt, RCSB or PubMed as needed and assembles the evidence report from returned records. The timeline distinguishes model planning, tool calls, rule-based checks and replays. The shared endpoint supports record identity, citation metadata and file statistics. It does not run docking, generate compounds or expose an unrestricted chat API.
+
+Only submit public information. The service sends the question, constraints and names of available checks to OpenAI. Public IDs may be forwarded to the associated database. CSV and PDB contents stay in the browser. Only aggregate counts are sent for file checks. The service stores daily pseudonymous usage counters. Each accepted review reserves one slot, even if a provider subsequently fails. Limits are 2 per minute and 5 per UTC day per source, with 30 per UTC day across the site.
+
+The latest 20 reviews can be reopened in the same tab when session storage is enabled. Export the trajectory before closing the tab. Review IDs do not grant access to other visitors' questions. The [Protein Harness](https://yyifan-onyen.github.io/ligopt-studio/#harness) page also reads exported CLI summaries in the browser. Imported summaries are unverified.
+
+## Companion research checkout
+
+The sections below describe optional features in the separate research checkout. The hosted review works without this checkout.
+
+## Design from one target
+
+Run `ligopt studio` in the companion research checkout or `bash scripts/start_studio.sh` from its root. Open [Design on this computer](http://127.0.0.1:8765/#design). The optional `--web-root` flag accepts a separate checkout of this frontend.
+
+1. Enter one PDB ID, UniProt accession or local library name, or choose a full-atom PDB file. Select **Run local design**. The server stores the submitted structure and the run on the same computer. Public identifiers may be looked up at UniProt and RCSB. Uploaded structures do not trigger public lookups.
+2. Prepared development tasks supply their own box and starter. For new structures the workflow uses a single rigid protein chain. It proposes a site from a bound group or estimates a cavity, then screens four starters. For estimated sites, inspect the candidate centers and the separation between the two geometric estimates. Agreement cannot establish accuracy. Check chain selection and omitted waters, metals and cofactors before interpreting a ranking.
+3. Choose a local search strategy. **Staged** generates up to 64 single edits, filters duplicates and constraint violations, then picks up to 16 new molecules for docking based on site, fragment and fingerprint diversity. **Smaller shortlist** caps this at 8. **Multi-round** is experimental. It splits up to 64 edits across three rounds (32, 20, 12) and allocates 8, 5 and 3 docking slots. The next round edits up to two top scorers from the previous round. Unscored eligible molecules from earlier rounds fill vacancies. All scored candidates compete together. Up to three candidates clearing the cutoff advance to a second seed with the same baseline. Each must clear the cutoff twice. The largest lower gain wins, with ties resolved by first gain then ID. If none qualifies, the starter stays. **Step by step** follows the current leader without a finalist stage. Staged and Multi-round allow 31 total dockings each, Smaller shortlist allows 23 and Step by step allows 15, including starter selection and review.
+4. In **Search rounds**, check the generation and docking rounds separately. Select a parent, a scored molecule or a member of the final lineage to inspect its pose without changing the locked result. Open **Inspect exclusions and finalist scores** to see the counts and score comparisons. Molecules dropped before docking have no score. Select a molecule to rotate its search pose or download the corresponding SDF. After selection AutoDock Vina repeats the same comparison with three preselected seeds at fixed search effort. The summary shows the lowest repeat gain. The table shows each pair, the median and range, ranking reversals and starting-pose RMSD when a reference is available. A score pass requires a new molecule and gains meeting the cutoff in each applicable selection round and all three repeats. Binding remains experimentally unverified. Older single-repeat designs carry a separate label.
+5. **Save with structures** downloads `design.json`, including the backbone, poses and SMILES. **Export report** downloads the limited `ligopt-review-1` summary. A static site can open saved results without a server. Running new calculations requires the local companion. Keep private results out of public assets.
+
+The companion stores a separate `trajectory_index.json` with the local run. It records the policy, event counts, file digests and combined score verdict. The training label remains unset. A successful search can still fail the repeats.
+
 ## Review a project
 
 1. Choose **Start with a question**, or load a reference. Enter the question and the evidence required for a decision. Add constraints, references and expert comments.
 2. Choose a review goal. **Scope a new project** identifies missing information. **Check a completed run** compares archived search and repeat outcomes. **Assess data for fine-tuning** checks split coverage, overlap and self-reported permissions, examples and expert review. **Check experimental evidence** flags the need for external measurements.
 3. **Link report** accepts one or more completed report files. At least one PDB or UniProt identifier must be shared. All shared identifiers must agree. Choose the run if several match. Check construct, chain and scientific relevance separately.
-4. **Review project** displays findings by stage. Print or save a PDF, then use **Save project** to keep an editable JSON copy. **Open file** accepts a project, an earlier intake brief or a standalone run report. Local structures are reopened separately and checked against the saved file fingerprint.
+4. **Review project** displays findings by stage. Print or save a PDF, then use **Save project** to keep an editable JSON copy. **Open file** accepts a project, an earlier intake brief or a standalone run report. Project briefs keep a fingerprint. Reopen the original structure to restore the project viewer.
 
 Project review uses explicit rules. It does not interpret free text, run a new design job, validate experimental activity or train a model. Digests help compare source files. Imported reports and attestations still require independent verification.
 
@@ -27,13 +53,13 @@ ligopt review-project ligopt-brief.json --run RUN_DIR --assays split.csv --outpu
 - **Data audit** shows counts and cross-split overlaps for the bound target when the original assay file was checked.
 - **Open file** reads `ligopt-intake-1`, `ligopt-project-1` and `ligopt-review-1` JSON files. [A sample report](assets/example.json) documents the last format. The CLI and research archives are maintained separately.
 
-The demonstration replays recorded decisions. Its repeat run used the same scoring engine with a different seed. Computational results alone cannot establish experimental activity. No new models are trained on the site.
+The optional ABL1 example replays recorded decisions. Its repeat run used the same scoring engine with a different seed. Computational results alone cannot establish experimental activity. No new models are trained on the site.
 
 ## Research references
 
 The library contains 91 distinct entries. The [NVIDIA BindClaw index](https://yyifan-onyen.github.io/ligopt-studio/#tools/nvidia) has 50 mentions and the [Anthropic Claude index](https://yyifan-onyen.github.io/ligopt-studio/#tools/claude) has 53. [Both papers](https://yyifan-onyen.github.io/ligopt-studio/#tools/both) mention 23 entries. Six resources also have matching LigOpt lookup tools, so each appears once. Variants with separate roles have their own entries. Instrument names and language model profiles are searchable within their parent entries.
 
-The counts include background citations and optional interfaces. **Hide citations and optional tools** hides entries that appear only in those contexts for the selected source. With **Both papers**, each paper must independently meet this condition. The page links refer to the [NVIDIA paper](https://research.nvidia.com/labs/dbr/assets/pages/bindclaw/assets/bindclaw-paper.pdf?v=30d876408f) and [Anthropic report](https://assets.claude.com/31ac578806cffd8b3d92d8affe6edc4c04d502e1.pdf). The library is a reference index. It does not install or run paper methods, change the enabled tools in a report or add calls to a trace.
+The counts include background citations and optional interfaces. **Hide citations and optional tools** hides entries that appear only in those contexts for the selected source. With **Both papers**, each paper must independently meet this condition. The page links refer to the [NVIDIA paper](https://research.nvidia.com/labs/dbr/assets/pages/bindclaw/assets/bindclaw-paper.pdf?v=30d876408f) and [Anthropic report](https://assets.claude.com/31ac578806cffd8b3d92d8affe6edc4c04d502e1.pdf). The local desk distinguishes 17 run tools, two citation lookups and 72 reference entries. The library does not change the tools enabled in an archived report.
 
 ## Five workflow stages in the LigOpt example
 
@@ -51,7 +77,7 @@ Each tool appears once under its primary use. A lookup can support decisions acr
 
 The browser keeps imported files and notes in memory. Export before switching projects or refreshing. Project files include your notes and any linked report. Review them for sensitive content before sharing. Public lookup sends the entered identifier to UniProt or RCSB PDB. Opening a local file does not send the file to that service.
 
-The checked-in demo includes AI commentary edited for clarity and verified against the recorded scores. Repository maintainers can run **Deploy LigOpt** from the Actions tab on `main` with the AI refresh option enabled. One server-side request sends aggregate numbers to OpenAI and publishes the updated commentary as a Pages artifact. Ordinary pushes deploy the checked-in version. The repository secret `OPENAI_API_KEY` is available only to the generation step. Visitors cannot trigger a paid call through the site.
+The checked-in demo includes AI commentary edited for clarity and verified against the recorded scores. Repository maintainers can run **Deploy LigOpt** from the Actions tab on `main` with the AI refresh option enabled. One server-side request sends aggregate numbers to OpenAI and publishes the updated commentary as a Pages artifact. Ordinary pushes deploy the checked-in version. The GitHub Actions secret is available only to the optional demo refresh step. The interactive review service has its own encrypted runtime configuration and limits. No key is included in the Pages build.
 
 To add commentary to a separate report locally, use Node 22 or newer, a securely configured environment variable, and a new output filename. This optional command sends the numeric summary to OpenAI. The output remains local.
 
@@ -69,6 +95,8 @@ node --test tests/*.test.js
 ```
 
 For the optional browser regression check, run `python3 tests/workspace.py` with Python Playwright and Chromium available while the local server is running on port 8080. It uses a local fixture for the RCSB response.
+
+To exercise a real local job, start the companion server on port 8765. From this frontend directory run `python3 tests/design_browser.py ../data/demo/1iep_receptorH.pdb` with Playwright and Chromium. This checks the ligand-free path, reload during a job, pose download, result import and opening a score report.
 
 ## Sources
 

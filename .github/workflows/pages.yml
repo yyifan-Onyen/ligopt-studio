@@ -6,7 +6,7 @@ on:
     inputs:
       refresh_ai:
         type: boolean
-        default: true
+        default: false
         description: Generate a fresh bilingual interpretation of the public demo
 permissions:
   contents: read
@@ -29,8 +29,8 @@ jobs:
       - name: Prepare public files only
         run: |
           mkdir _site
-          cp index.html app.js viewer.js report.js tools.js project.js project-view.js style.css .nojekyll _site/
-          cp library.js _site/
+          cp index.html app.js design.js viewer.js report.js tools.js project.js project-view.js style.css .nojekyll _site/
+          cp library.js research.js cloud.js _site/
           cp -r assets _site/
       - name: Interpret public demo scores
         if: github.event_name == 'workflow_dispatch' && inputs.refresh_ai

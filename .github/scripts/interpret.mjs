@@ -22,11 +22,12 @@ const facts = {
   tools_enabled: r.available.length,
 }
 const keys = ["result_en", "result_zh", "evidence_en", "evidence_zh", "training_en", "training_zh"]
-const model = "gpt-4.1-mini"
+const model = "gpt-5.5"
 const body = {
   model,
   store: false,
-  max_output_tokens: 900,
+  reasoning: { effort: "low" },
+  max_output_tokens: 1800,
   instructions:
     "Explain a recorded computational study to a research scientist. Use only the aggregate facts supplied. For result, distinguish search and repeat verdicts including signed deltas when available, explain why a single run is insufficient, and state that experimental validation is absent. For evidence, distinguish measurement hits from distinct molecules and state unique versus total tool counts without judging breadth or effectiveness. For training, assess split integrity only when available and note the need for reviewed decision examples and data rights. Do not assume anything about unseen data. State that rights and reviewed examples need verification. Do not infer their absence, availability, or effects on reproducibility. Never recommend compounds, target-specific steps, experiments or clinical use. Write matching versions in plain English (en) and simplified Chinese (zh). Each field should contain 2 short sentences, at most 52 English words or 110 Chinese characters. Avoid headings, markdown, colons and semicolons.",
   input: JSON.stringify(facts),

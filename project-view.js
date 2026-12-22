@@ -63,7 +63,7 @@ export function projectView({ t, esc, icon, button, picture, checks, rows }) {
        <label class="check"><input id="examples" type="checkbox" ${target.examples ? "checked" : ""}>${t("Expert-reviewed training examples exist", "已有专家审核的训练样本")}</label>
      </div>
    </section></div>
-   <section class="project-footer"><span>${icon("shield-check", 16)}${t("Save before leaving. Files and notes stay in this tab. No design run has started.", "离开前请保存。文件和备注仅在当前页面处理，未启动设计任务。")}</span>
+   <section class="project-footer"><span>${icon("shield-check", 16)}${t("Save the brief before leaving. Design runs are managed separately.", "离开前请保存需求。计算任务在配体设计页单独管理。")}</span>
    ${button("review", "scan", t("Review project", "审查项目"), "primary")}</section>`
   }
   function issues() {
@@ -98,8 +98,8 @@ export function projectView({ t, esc, icon, button, picture, checks, rows }) {
         "缺少重复计算记录，无法判断结果是否可复现。",
       ),
       not_reproduced: t(
-        "The two calculations did not both meet the recorded criterion.",
-        "两轮计算未能同时达到记录中的标准。",
+        "At least one comparison missed the recorded criterion.",
+        "至少一轮比较未达到记录中的标准。",
       ),
       call_errors: t("Review the failed tool calls in the timeline.", "查阅时间线中出错的调用。"),
       split_audit: t(
@@ -144,8 +144,8 @@ export function projectView({ t, esc, icon, button, picture, checks, rows }) {
           ? t("Only the initial calculation is available.", "仅有首轮计算记录。")
           : r.search.passed && r.review.passed
             ? t(
-                "Both calculations met the recorded computational criterion.",
-                "两轮计算均达到报告中的计算标准。",
+                "All recorded comparisons met the computational criterion.",
+                "所有比较均达到报告中的评分标准。",
               )
             : t(
                 "The recorded result does not establish a repeatable improvement.",
@@ -161,7 +161,7 @@ export function projectView({ t, esc, icon, button, picture, checks, rows }) {
       ? `<div class="review-metrics">${[
           [t("Tool calls", "工具调用"), r.calls.length],
           [t("Search Δ", "搜索 Δ"), difference(r.search).toFixed(3)],
-          [t("Repeat Δ", "复核 Δ"), r.review ? difference(r.review).toFixed(3) : "—"],
+          [r.review?.trials ? t("Lowest repeat Δ", "最小复核 Δ") : t("Repeat Δ", "复核 Δ"), r.review ? difference(r.review).toFixed(3) : "—"],
           [t("Training records", "训练记录"), r.evidence.train],
         ]
           .map(([n, v]) => `<div><small>${n}</small><b>${v}</b></div>`)
@@ -236,11 +236,11 @@ export function projectView({ t, esc, icon, button, picture, checks, rows }) {
               [t("Report ID", "报告靶点"), esc([r.pdb, r.uniprot].filter(Boolean).join(" / "))],
               [t("Method", "方法"), esc(r.method)],
               [t("Engine", "引擎"), esc(r.scoring)],
-              [t("Search / repeat seeds", "搜索与复核种子"), r.seed + " / " + (r.review?.seed ?? "—")],
+              [t("Search / repeat seeds", "搜索与复核种子"), r.seed + " / " + (r.review?.trials?.map(v => v.seed).join(", ") ?? r.review?.seed ?? "—")],
               [t("Selection", "提交项"), esc(r.selected)],
               [t("Required Δ", "改善阈值"), r.threshold + " kcal/mol"],
               [t("Search Δ", "搜索 Δ"), difference(r.search).toFixed(3) + " kcal/mol"],
-              [t("Repeat Δ", "复核 Δ"), r.review ? difference(r.review).toFixed(3) + " kcal/mol" : "—"],
+              [r.review?.trials ? t("Lowest repeat Δ", "最小复核 Δ") : t("Repeat Δ", "复核 Δ"), r.review ? difference(r.review).toFixed(3) + " kcal/mol" : "—"],
             ],
           )}${button("scores", "table-2", t("Score table", "评分表"), "bare accent")}</section>
     <section class="card pad"><h2>${t("Data quality", "数据质量")}</h2>${rows([

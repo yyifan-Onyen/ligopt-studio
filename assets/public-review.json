@@ -1,0 +1,233 @@
+{
+  "format": "ligopt-public-review-1",
+  "projection": "public metadata",
+  "training_approved": false,
+  "run": {
+    "id": "public",
+    "status": "completed"
+  },
+  "events": [
+    {
+      "seq": 1,
+      "time": "2026-12-22T13:04:37.646836+00:00",
+      "event": "task.created",
+      "stage": "understand",
+      "actor": "user",
+      "origin": "live",
+      "status": "running",
+      "parent": null,
+      "run_id": "public",
+      "data": {
+        "question": "P00520 的物种和记录来源是什么？",
+        "requested_model": "gpt-5.5"
+      }
+    },
+    {
+      "seq": 2,
+      "time": "2026-12-22T13:04:37.653303+00:00",
+      "event": "question.parsed",
+      "stage": "understand",
+      "actor": "rule",
+      "origin": "live",
+      "status": "running",
+      "parent": null,
+      "run_id": "public",
+      "data": {
+        "objective": "identity",
+        "target": "P00520",
+        "resolution": "explicit_terms",
+        "gaps": []
+      }
+    },
+    {
+      "seq": 3,
+      "time": "2026-12-22T13:04:37.655844+00:00",
+      "event": "agent.checking",
+      "stage": "plan",
+      "actor": "harness",
+      "origin": "live",
+      "status": "running",
+      "parent": null,
+      "run_id": "public",
+      "data": {
+        "model": "gpt-5.5"
+      }
+    },
+    {
+      "seq": 4,
+      "time": "2026-12-22T13:04:39.066308+00:00",
+      "event": "agent.started",
+      "stage": "plan",
+      "actor": "harness",
+      "origin": "live",
+      "status": "running",
+      "parent": null,
+      "run_id": "public",
+      "data": {
+        "model": "gpt-5.5",
+        "checks": [
+          "snapshot_lookup"
+        ],
+        "authentication": "api_key"
+      }
+    },
+    {
+      "seq": 5,
+      "time": "2026-12-22T13:04:42.881237+00:00",
+      "event": "plan.created",
+      "stage": "plan",
+      "actor": "model",
+      "origin": "live",
+      "status": "running",
+      "parent": null,
+      "run_id": "public",
+      "data": {
+        "objective": "identity",
+        "steps": [
+          "snapshot_lookup"
+        ],
+        "gaps": []
+      }
+    },
+    {
+      "seq": 6,
+      "time": "2026-12-22T13:04:43.678017+00:00",
+      "event": "tool.started",
+      "stage": "snapshot_lookup",
+      "actor": "model",
+      "origin": "snapshot",
+      "status": "running",
+      "parent": 5,
+      "run_id": "public",
+      "data": {
+        "input": {
+          "identifier": "P00520"
+        },
+        "tool": "snapshot_lookup",
+        "purpose": "Verify the identifier and source of a frozen metadata record."
+      }
+    },
+    {
+      "seq": 7,
+      "time": "2026-12-22T13:04:43.681380+00:00",
+      "event": "tool.completed",
+      "stage": "snapshot_lookup",
+      "actor": "tool",
+      "origin": "snapshot",
+      "status": "running",
+      "parent": 6,
+      "run_id": "public",
+      "data": {
+        "elapsed_ms": 2,
+        "observation": {
+          "source": "uniprot",
+          "identifier": "P00520",
+          "found": true,
+          "record": {
+            "accession": "P00520",
+            "entry": "ABL1_MOUSE",
+            "organism": "Mus musculus",
+            "taxon_id": 10090
+          },
+          "retrieved_at": "2026-11-29T01:48:48.659158+00:00",
+          "provenance": [
+            {
+              "http_status": 200,
+              "sha256": "5cca460d76a31949a6c6019df87fe5cbb76c71d64e1584a2b752384f02a28d6d",
+              "url": "https://rest.uniprot.org/uniprotkb/P00520.json"
+            }
+          ],
+          "snapshot_sha256": "a0e36fd29a1ebf103b2d778eda6816c40daa91c955b0efc547ef53d652847e54"
+        },
+        "tool": "snapshot_lookup"
+      }
+    },
+    {
+      "seq": 8,
+      "time": "2026-12-22T13:04:43.684145+00:00",
+      "event": "decision.recorded",
+      "stage": "snapshot_lookup",
+      "actor": "rule",
+      "origin": "live",
+      "status": "running",
+      "parent": 7,
+      "run_id": "public",
+      "data": {
+        "evidence": 7,
+        "tool": "snapshot_lookup",
+        "verdict": "record_found"
+      }
+    },
+    {
+      "seq": 9,
+      "time": "2026-12-22T13:04:44.507439+00:00",
+      "event": "agent.submitted",
+      "stage": "report",
+      "actor": "model",
+      "origin": "live",
+      "status": "running",
+      "parent": 8,
+      "run_id": "public",
+      "data": {
+        "evidence_ids": [
+          7
+        ]
+      }
+    },
+    {
+      "seq": 10,
+      "time": "2026-12-22T13:04:45.758786+00:00",
+      "event": "agent.completed",
+      "stage": "report",
+      "actor": "harness",
+      "origin": "live",
+      "status": "running",
+      "parent": null,
+      "run_id": "public",
+      "data": {
+        "calls": 3,
+        "model": "gpt-5.5"
+      }
+    },
+    {
+      "seq": 11,
+      "time": "2026-12-22T13:04:45.760903+00:00",
+      "event": "feedback.recorded",
+      "stage": "report",
+      "actor": "rule",
+      "origin": "live",
+      "status": "running",
+      "parent": null,
+      "run_id": "public",
+      "data": {
+        "checks": 1,
+        "gaps": []
+      }
+    },
+    {
+      "seq": 12,
+      "time": "2026-12-22T13:04:45.762314+00:00",
+      "event": "task.completed",
+      "stage": "report",
+      "actor": "rule",
+      "origin": "live",
+      "status": "completed",
+      "parent": null,
+      "run_id": "public",
+      "data": {
+        "objective": "identity",
+        "findings": [
+          {
+            "decision": 8,
+            "evidence": 7,
+            "tool": "snapshot_lookup",
+            "verdict": "record_found"
+          }
+        ],
+        "gaps": [],
+        "experimentally_validated": false,
+        "training_approved": false
+      }
+    }
+  ]
+}

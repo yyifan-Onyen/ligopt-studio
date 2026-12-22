@@ -1,3 +1,5 @@
+import { researchView } from "./research.js"
+import { designView, funnelPanel, reviewTable } from "./design.js"
 import { projectView } from "./project-view.js"
 import {
   idPattern,
@@ -80,6 +82,23 @@ function show(title, body) {
 }
 
 let draftID = ""
+const design = designView({
+  t, esc, icon, button, download,
+  refresh: () => { if (tab === "design") render() },
+  canShow: () => !target,
+  showReport: (run) => setReport(run),
+})
+const research = researchView({t, esc, icon, download, open(id) {
+  history.replaceState(null, "", location.pathname + location.search + (id ? "#research/" + id : ""))
+  if (!id) { target=null; report=null; model=null }
+  navigate(id ? "research" : "home")
+}})
+const structureFiles = new WeakMap()
+function launchDesign() {
+  const file = model && structureFiles.get(model)
+  design.prepare(file ? "" : target?.pdb || target?.uniprot || draftID.trim().toUpperCase(), file)
+  navigate("design")
+}
 const blank = () => !target && !report
 function top() {
   document.documentElement.lang = zh ? "zh-CN" : "en"
@@ -88,6 +107,7 @@ function top() {
     <button class="logo bare" data-act="home" aria-label="LigOpt · ${t("Workspace", "工作台")}"><img alt="" src="./assets/mark.svg">LigOpt</button>
     <nav>${[
       ["home", "layout-dashboard", t("Workspace", "工作台")],
+      ["design", "flask-conical", t("Design", "配体设计")],
       ["tools", "shapes", report ? t("Tool trace", "工具记录") : t("Tool library", "工具库")],
       ["data", "database", t("Data audit", "数据审查")],
     ]
@@ -98,7 +118,7 @@ function top() {
     <div class="actions">${button("lang", "globe", zh ? "EN" : "中文", "bare language")}${ib("help", "circle-help", t("Guide", "使用说明"))}<span class="sep"></span>${first ? button("import", "folder-open", t("Open file", "打开文件"), "dark") : button("new", "plus", t("New project", "新项目"), "primary")}</div>
   </div>`
   $("#footer").innerHTML =
-    `<div class="container foot"><span>${icon("shield-check", 16)}${t("Local files stay in your browser", "本地文件仅在浏览器中处理")}</span>${link("https://github.com/yyifan-Onyen/ligopt-studio", t("Source on GitHub", "GitHub 源码"))}</div>`
+    `<div class="container foot"><span>${icon("shield-check", 16)}${t("Private files stay on this computer", "本地文件保留在本机")}</span>${link("https://github.com/yyifan-Onyen/ligopt-studio", t("Source on GitHub", "GitHub 源码"))}</div>`
 }
 
 function entry() {
@@ -107,12 +127,13 @@ function entry() {
       <img fetchpriority="high" src="./assets/protein-art.webp" width="1536" height="1024" alt="">
     </div>
     <div class="launch-content">
-     <h1>${t("Explore a <em>protein</em>", "探索你的<em>靶点</em>")}</h1>
-     <p>${t("Load a structure or start with your research question.", "载入靶点结构，或从你的研究问题开始。")}</p>
+     ${research.composer()}
+     <div class="inspect-caption">${t("Open a structure", "查看已有结构")}</div>
      <form id="pdb-form" class="lookup" novalidate>
       ${icon("search", 22)}
       <input id="pdb" placeholder="${t("PDB or UniProt ID", "PDB 或 UniProt 编号")}" aria-label="${t("PDB or UniProt ID", "PDB 或 UniProt 编号")}" spellcheck="false" aria-describedby="problem" autocomplete="off" value="${esc(draftID)}">
-      <button class="primary" type="submit">${t("Load target", "载入靶点")}</button>
+      <button class="bare inspect-target" type="submit">${t("View", "查看")}</button>
+      ${button("launch-design", "flask-conical", t("Design", "设计配体"), "primary")}
      </form>
      <label class="drop" id="drop">
        ${icon("cloud-upload", 24)}
@@ -121,7 +142,7 @@ function entry() {
        <input type="file" id="local-pdb" accept=".pdb,.ent" aria-label="${t("Open local PDB file", "打开本地 PDB 文件")}">
      </label>
      <div id="problem" role="status" class="warn"></div>
-     <div class="example">${button("question", "clipboard-check", t("Start with a question", "从研究问题开始"), "bare accent question-start")}<span class="sep"></span>
+     <div class="example">${button("question", "clipboard-check", t("Project checklist", "项目受理清单"), "bare accent question-start")}<span class="sep"></span>
      ${button("demo", "play", t("ABL1 example", "ABL1 示例"), "example-btn")}</div>
     </div>
   </section>
@@ -134,6 +155,7 @@ function entry() {
   </section>`
 }
 function bindEntry() {
+  research.bindComposer()
   const field = $("#pdb"),
     drop = $("#drop"),
     problem = $("#problem")
@@ -250,6 +272,7 @@ function heading() {
  <span class="badge">${icon(target ? "clipboard-check" : isDemo ? "history" : "folder-open", 14)}${target ? t("Project", "研究项目") : isDemo ? t("Demo replay", "演示回放") : t("Local report", "本地报告")}</span></div>
  <div class="meta">${meta.map((m) => `<span>${m}</span>`).join("")}</div></div>
  <div class="actions">
+ ${target && !report && (target.pdb || target.uniprot || (model && structureFiles.has(model))) ? button("launch-design", "flask-conical", t("Design ligands", "设计配体"), "ai") : ""}
  ${report?.insights ? button("ai", "sparkles", t("AI review", "AI 解读"), "ai") : ""}
  ${target ? (tab === "review" ? button("home", "clipboard-check", t("Edit brief", "编辑需求")) : button("review", "scan", t("Review project", "审查项目"), "primary")) : report.pdb || report.uniprot ? button("fromRun", "clipboard-check", t("Create project", "创建项目")) : ""}
  ${!target ? button("import", "upload", t("Open file", "打开文件")) : ""}
@@ -284,6 +307,10 @@ function resultText() {
   const { search: s, review: r } = report
   if (!r)
     return [t("No review", "缺少复核"), t("Only search scores are available.", "仅有搜索阶段的评分。")]
+  if (report.selected === report.baseline)
+    return [t("Start retained", "保留起点"), t("No new candidate was selected.", "没有入选的新分子。")]
+  if (!s.passed)
+    return [t("Search threshold missed", "搜索未达标"), t("The initial comparison missed the cutoff.", "首次比较未达到改善阈值。")]
   if (!r.passed)
     return [
       t("Review failed", "复核未通过"),
@@ -293,7 +320,7 @@ function resultText() {
     ]
   return [
     t("Review passed", "复核通过"),
-    t("The second run met the computational criteria.", "第二次计算达到预设标准。"),
+    t("All recorded scores met the cutoff.", "所有记录的评分均达标。"),
   ]
 }
 
@@ -343,13 +370,14 @@ function scorePanel() {
     s,
     index,
   ) => `<button type="button" data-act="series" data-index="${index}" class="metric ${index ? "berry" : ""}" aria-pressed="true" ${s ? "" : "disabled"}>
-  <span><i class="dash"></i>${index ? t("Review Δ", "复核 Δ") : t("Search Δ", "搜索 Δ")}</span>
+  <span><i class="dash"></i>${index ? report.review?.trials ? t("Lowest repeat Δ", "最小复核 Δ") : t("Review Δ", "复核 Δ") : t("Search Δ", "搜索 Δ")}</span>
   <strong>${s ? delta(difference(s)) : "—"}</strong></button>`
+  const passed = report.search.passed && report.review?.passed
   return `<section class="card score">
  <div class="head"><h2>${icon("chart-spline", 21)}${t("Docking scores", "对接评分")}${ib("scores", "info", t("How to read scores", "评分说明"))}</h2><span class="unit">kcal/mol</span></div>
  <div class="metrics">${metric(report.search, 0)}${metric(report.review, 1)}</div>
  ${plot()}
- <button data-act="scores" class="result ${report.review?.passed ? "pass" : ""}">${icon(report.review?.passed ? "circle-check" : "triangle-alert", 18)}<span><b>${status}</b>${detail}</span>${icon("chevron-right", 16)}</button>
+ <button data-act="scores" class="result ${passed ? "pass" : ""}">${icon(passed ? "circle-check" : "triangle-alert", 18)}<span><b>${status}</b>${detail}</span>${icon("chevron-right", 16)}</button>
  </section>`
 }
 
@@ -383,9 +411,70 @@ function sourceBar(preview = false) {
     }).join("")}</div>`
 }
 
+const paperProviders = new Map([["PubMed", "pubmed"], ["Semantic Scholar", "semantic-scholar"]])
+const localStudio = ["localhost", "127.0.0.1"].includes(location.hostname)
+
+function toolStatus(item) {
+  if (paperProviders.has(item.key)) return t("Citation lookup", "题录查询")
+  if (!item.local) return t("Reference only", "仅供查阅")
+  if (!report) return t("Run tool", "任务工具")
+  const calls = report.calls.filter(c => c.tool === item.key)
+  if (calls.some(c => !c.error)) return t("Succeeded in this run", "本次调用成功")
+  if (calls.length) return t("Failed in this run", "本次调用失败")
+  return report.available.includes(item.key) ? t("Enabled, unused", "已开放，未调用") : t("Not enabled", "本次未开放")
+}
+
+function paperForm(item) {
+  if (!paperProviders.has(item.key)) return ""
+  if (!localStudio)
+    return `<p>${link(item.key==="pubmed"?"https://pubmed.ncbi.nlm.nih.gov/":"https://www.semanticscholar.org/",t("Search publications","检索文献"))}</p>`
+  return `<form id="paper-lookup">
+    <label class="field"><span>PMID</span><input name="pmid" inputmode="numeric" type="text" required maxlength="9" pattern="[1-9][0-9]{0,8}" placeholder="31452104"></label>
+    <button class="primary" type="submit">${t("Look up", "查询")}</button>
+    <small>${t("Only the PMID you enter is sent to", "只向以下服务发送所填的 PMID")} ${esc(item.en)}</small>
+    <output aria-live="polite"></output></form>`
+}
+
+function bindPaperLookup(provider) {
+  const form = $("#paper-lookup")
+  if (!form) return
+  const out = form.querySelector("output")
+  form.onsubmit = async event => {
+    event.preventDefault()
+    const pmid = form.elements.pmid.value
+    if (!/^[1-9][0-9]{0,8}$/.test(pmid)) return
+    const submit = form.querySelector("button")
+    submit.disabled = form.elements.pmid.disabled = true
+    out.textContent = t("Looking up citation…", "正在查询题录…")
+    try {
+      const res = await fetch(`./api/paper/${provider}/${pmid}`, {
+        headers: { "X-LigOpt-Paper": "1" }, signal: AbortSignal.timeout(16000),
+      })
+      if (res.status === 429) {
+        out.textContent = t("Rate limit reached. Please try again later.", "服务暂时限流，请稍后重试。")
+        return
+      }
+      const data = await res.json()
+      if (res.status === 404 && data.error === "not_found") {
+        out.textContent = t("No citation for this PMID.", "没有匹配这条 PMID 的题录。")
+        return
+      }
+      if (!res.ok || data.provider !== provider || data.pmid !== pmid || !data.title ||
+          !/^https:\/\/(pubmed\.ncbi\.nlm\.nih\.gov\/[0-9]+\/|www\.semanticscholar\.org\/paper\/[a-f0-9]{40})$/.test(data.url)) throw Error()
+      out.innerHTML = link(data.url, esc(data.title)) + "<br>" +
+        esc([data.journal, data.date, "PMID " + pmid].filter(Boolean).join(" · "))
+    } catch {
+      out.textContent = t("Lookup unavailable. Check the local Studio and the provider.", "查询暂不可用，请检查本机工作台及文献服务。")
+    } finally {
+      submit.disabled = form.elements.pmid.disabled = false
+    }
+  }
+}
+
 function referenceCard(item) {
   const labels = [
     ...(item.local ? ["LigOpt"] : []),
+    toolStatus(item),
     ...item.refs.map((ref) => papers[ref.source].short),
   ]
   const ref = item.refs.find((ref) => ref.source === source)
@@ -415,16 +504,19 @@ function showReference(key) {
   show(
     esc(zh ? item.zh : item.en),
     `<div class="tool-detail">${picture(item.image)}<div>
-       <span class="badge">${stageLabel(item.stage)}</span>
+       <span class="badge">${stageLabel(item.stage)}</span> <span class="badge">${toolStatus(item)}</span>
        <p>${esc(zh ? item.explanation : item.description)}</p></div></div>
+     ${paperForm(item)}
      ${item.local ? `<p class="sub">LigOpt · <code>${esc(item.key)}</code></p>` : ""}
      ${citations.length ? `<ul class="citations">${citations.join("")}</ul>
        <p class="sub">${item.local
          ? t("The papers refer to the underlying resource. The identifier above belongs to LigOpt.",
              "论文提到的是对应的资源，上方的调用标识属于 LigOpt。")
+         : paperProviders.has(item.key) ? t("Citation lookups are separate from the run log.", "题录查询单独执行，不计入多轮任务调用。")
          : t("This entry is for reference only. Studio does not run this method.",
              "本条目供查阅，Studio 不执行这项方法。")}</p>` : ""}`,
   )
+  if (paperProviders.has(item.key)) bindPaperLookup(paperProviders.get(item.key))
 }
 
 function libraryResults() {
@@ -535,7 +627,7 @@ function workflow() {
 
 function overview() {
   const { steps, dockings, evidence, calls, available } = report
-  return `<div class="split">${viewerPanel()}${scorePanel()}</div>${workflow()}
+  return `<div class="split">${viewerPanel()}${scorePanel()}</div>${funnelPanel(report, t)}${reviewTable(report, t)}${workflow()}
  <div class="support"><section class="card pad">
  <div class="head"><h2>${icon("layers", 20)}${t("Run details", "运行详情")}</h2>${button("scores", "table-2", t("Score table", "评分表"), "bare accent")}</div>
  ${rows([
@@ -586,8 +678,8 @@ function trace() {
          [t("Calls", "调用次数"), report.calls.length],
          [t("Call errors", "调用报错"), report.calls.filter((c) => c.error).length],
        ])
-     : `<p>${t("Browse LigOpt tools and references from the NVIDIA and Claude papers. Select an entry for details and citations.",
-         "按来源浏览 LigOpt 工具和两篇论文提到的模型、资源与方法。点选条目查看说明和原文页码。")}</p>`
+     : `<p>${t(`${catalog.length} run tools, ${paperProviders.size} citation lookups and ${library.length - catalog.length - paperProviders.size} reference entries. Select a card to check its status and sources.`,
+         `${catalog.length} 个任务工具、${paperProviders.size} 个题录查询和 ${library.length - catalog.length - paperProviders.size} 个资料条目。点击卡片查看可用状态和原文页码。`)}</p>`
  }
  ${browsing ? sourceBar() : ""}
  <div class="filters"><label class="field">${icon("search")}<input type="search" id="query" aria-label="${t("Find a tool", "查找工具")}" placeholder="${t("Find a tool", "查找工具")}" value="${esc(query)}"></label>
@@ -818,7 +910,7 @@ function importRun() {
     : t("Open a project or run", "打开项目或报告")
   show(
     title,
-    `<p>${linking ? t("Choose one or more run reports. The browser checks shared PDB and UniProt IDs. When several match, you choose the run.", "可选择一份或多份运行报告，浏览器按 PDB 和 UniProt 编号匹配。多份匹配时由你选择。") : t("Reopen a saved project, a brief or a LigOpt run report. Files are read in this browser only.", "可恢复已保存的项目、项目需求或 LigOpt 运行报告。文件仅在浏览器中读取。")}</p>
+    `<p>${linking ? t("Choose one or more run reports. The browser checks shared PDB and UniProt IDs. When several match, you choose the run.", "可选择一份或多份运行报告，浏览器按 PDB 和 UniProt 编号匹配。多份匹配时由你选择。") : t("Reopen a project, brief, design.json or run report. Files are read in this browser only.", "可打开已保存的项目、项目需求、design.json 或运行报告。文件仅在浏览器中读取。")}</p>
  <label class="file">${icon("file-json", 22)}${t("Choose JSON file", "选择 JSON 文件")}<input id="json" type="file" ${linking ? "multiple" : ""} accept=".json,application/json"></label>
  <p class="warn" id="import-error" role="alert"></p><div id="matches"></div>
  <details><summary>${t("Local archive review", "本地归档审查")}</summary>
@@ -881,6 +973,10 @@ function importRun() {
           .querySelectorAll("button")
           .forEach((button, i) => (button.onclick = () => choose(results[i])))
         list.querySelector("button").focus()
+      } else if (raw?.format === "ligopt-design-1") {
+        design.open(raw)
+        modal.close()
+        navigate("design")
       } else if (raw?.format === "ligopt-review-1") {
         const parsed = readReport(raw)
         const digest = await fingerprint(file)
@@ -938,6 +1034,8 @@ function noReport() {
   </div></section>`
 }
 function render() {
+  research.dispose()
+  design.dispose()
   hideTip()
   viewerHandle?.dispose()
   viewerHandle = null
@@ -946,6 +1044,22 @@ function render() {
   top()
   const landing = blank() && tab === "home"
   document.body.classList.toggle("landing", landing)
+  if (tab === "harness") {
+    app.innerHTML = research.harnessPage()
+    research.bindHarness(location.hash.split("/")[1])
+    return
+  }
+  if (tab === "research") {
+    app.innerHTML = research.page()
+    research.bind(location.hash.split("/")[1])
+    return
+  }
+  if (tab === "design") {
+    app.innerHTML = design.page()
+    design.bind()
+    design.connect()
+    return
+  }
   const content =
     tab === "review"
       ? views.review(currentProject())
@@ -988,8 +1102,14 @@ function cancelPending() {
 }
 function navigate(dest) {
   cancelPending()
+  if ((dest !== "research" && location.hash.startsWith("#research/")) ||
+      (dest !== "harness" && location.hash.startsWith("#harness")))
+    history.replaceState(null, "", location.pathname + location.search)
   if (location.hash.startsWith("#tools") && (dest !== "tools" || mode !== "library"))
     history.replaceState(null, "", location.pathname + location.search)
+  if (dest === "design" || location.hash.startsWith("#design")) {
+    history.replaceState(null, "", location.pathname + location.search + (dest === "design" ? "#design" : ""))
+  }
   tab = dest
   render()
   window.scrollTo(0, 0)
@@ -1218,6 +1338,7 @@ async function loadStructure(code, file = null, attach = false, linked = null) {
       }
     }
     model = loaded
+    if (file) structureFiles.set(loaded, file)
     style = "ribbon"
     ligand = true
     if (linked) {
@@ -1254,6 +1375,7 @@ async function loadStructure(code, file = null, attach = false, linked = null) {
 }
 function showScores() {
   const { search, review, baseline, selected, threshold } = report
+  if (review?.trials) return show(t("Score comparison", "评分对照"), reviewTable(report, t))
   show(
     t("Score comparison", "评分对照"),
     `<p>${t("Lower scores are more favorable in this model. Each change equals that run’s baseline minus its submitted score.", "该模型中分数越低越有利。改善值为该轮起点分数减去提交分数。")}</p>
@@ -1287,9 +1409,9 @@ function help() {
     `<h3>${t("Start with a question or a protein", "从研究问题或靶点开始")}</h3>
     <p>${t("Choose a review goal, state your question and decision criteria, then select Review project. Link a report to examine an existing run. Use Open file to restore a saved brief or project. Only the original local file can restore private coordinates.", "选择审查目标，填写问题和判断标准，点击“审查项目”。可关联已有报告，也可在首页用“打开文件”恢复项目或需求。需重新打开原始本地文件以恢复本地坐标。")}</p>
     <p>${t("Enter a four-character PDB ID to open a public structure, or a UniProt accession to see the protein record and choose a linked structure. Lookups send the identifier to RCSB PDB or UniProt.", "输入四位 PDB 编号可查看公开结构，输入 UniProt 主编号可查看蛋白记录并选择关联结构。查询时会向相应的公开数据库发送编号。")}</p>
-    <p>${t("You can also drop a local .pdb or .ent file up to 10 MB. Files and notes stay in this tab. Drag to rotate the structure and scroll to zoom. Export the brief before leaving.", "也可以拖入不超过 10 MB 的本地 .pdb 或 .ent 文件。文件和备注仅在本页处理。拖动可旋转结构，滚轮可缩放。离开前请导出项目需求。")}</p>
+    <p>${t("Drop a .pdb or .ent file up to 10 MB. Drag to rotate the structure and scroll to zoom. Export the brief before leaving.", "可拖入不超过 10 MB 的 .pdb 或 .ent 文件。拖动可旋转结构，滚轮可缩放。离开前请导出项目需求。")}</p>
     <h3>${t("Explore the tools", "浏览工具")}</h3>
-    <p>${t("Filter by paper or workflow stage. Select a name to see its source and the page where it appears. Import a completed LigOpt report to inspect recorded calls and scores. This site does not run docking or training.", "工具库支持按论文来源和阶段筛选，点选名称可查看出处和页码。导入已完成的 LigOpt 报告可查看实际调用和评分。网页不执行对接或训练。")}</p>
+    <p>${t("Filter by paper or workflow stage. Select a name to see its source and page. Open a completed report to inspect recorded calls and scores.", "工具库支持按论文来源和阶段筛选，点选名称可查看出处和页码。导入已完成的 LigOpt 报告可查看实际调用和评分。")}</p>
     <h3>${t("Optional example", "可选示例")}</h3>
     <p>${t("The ABL1 example replays an archived run and displays its original crystal reference. The submitted candidate has no experimental validation. The AI commentary was saved with the report.", "ABL1 示例回放归档记录，结构图展示原始晶体参照。提交候选尚未经过实验验证。AI 解读已随报告保存。")}</p>
     <p>${link("https://www.rcsb.org/structure/1IEP", "RCSB PDB · 1IEP")} · ${link("https://www.uniprot.org/uniprotkb/P00520", "UniProt · P00520")}</p>`,
@@ -1326,6 +1448,8 @@ function series(btn) {
   toggle(btn, btn.getAttribute("aria-pressed") !== "true")
 }
 const actions = {
+  design: () => navigate("design"),
+  "launch-design": launchDesign,
   question: startQuestion,
   review: () => navigate("review"),
   print: () => window.print(),
@@ -1426,4 +1550,32 @@ window.addEventListener("hashchange", followLibraryLink)
 modal.addEventListener("close", () => {
   if (!modal.open) modal.replaceChildren()
 })
-if (!followLibraryLink()) render()
+if (/^#design(?:\/[a-f0-9]{32})?$/.test(location.hash)) {
+  tab = "design"
+  design.restore(location.hash.split("/")[1])
+}
+window.addEventListener("hashchange", () => {
+  if (!/^#design(?:\/[a-f0-9]{32})?$/.test(location.hash)) return
+  cancelPending()
+  tab = "design"
+  const key = location.hash.split("/")[1]
+  if (key) design.restore(key)
+  else design.prepare("", null)
+  render()
+  window.scrollTo(0, 0)
+})
+function followResearchLink() {
+  if (/^#harness(?:\/[0-9a-f]{32})?$/.test(location.hash)) {
+    navigate("harness")
+    return true
+  }
+  if (!location.hash && (tab === "harness" || tab === "research")) {
+    navigate("home")
+    return true
+  }
+  if (!/^#research\/(?:public|[0-9a-f]{32})$/.test(location.hash)) return false
+  navigate("research")
+  return true
+}
+window.addEventListener("hashchange", followResearchLink)
+if (!followResearchLink() && !followLibraryLink()) render()

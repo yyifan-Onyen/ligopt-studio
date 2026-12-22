@@ -750,6 +750,60 @@ dialog::backdrop {
   background: #33211473;
   backdrop-filter: blur(7px);
 }
+body:has(#structure-preview[open]) { overflow: hidden }
+body:has(#structure-preview[open]) :is(#app, #nav, #footer) { visibility: hidden }
+#structure-preview::backdrop { background: var(--bg); backdrop-filter: none }
+#structure-preview {
+  width: min(680px, 95vw);
+  max-width: none;
+  max-height: 96dvh;
+  border: 0;
+  padding: 0;
+  background: var(--bg);
+  box-shadow: none;
+}
+#structure-preview[open]:has(.viewer) {
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr);
+  width: min(1600px, 96vw);
+  height: 95dvh;
+  overflow: hidden;
+}
+#structure-preview .viewer { min-height: 0 }
+#structure-preview canvas { border-radius: inherit }
+.preview-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 0 3px 15px;
+}
+.preview-heading > div {
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 4px 18px;
+  min-width: 0;
+}
+#preview-title {
+  font-size: clamp(1.25rem, 2vw, 1.8rem);
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  overflow: hidden;
+}
+.preview-heading small { color: var(--muted); overflow-wrap: anywhere }
+.preview-heading .ib { flex: none; background: var(--panel); border: 1px solid var(--border) }
+.expanded #structure-preview[open]:has(.viewer) {
+  width: 100vw;
+  height: 100dvh;
+  max-height: none;
+}
+.expanded #structure-preview .preview-heading { visibility: hidden }
+@media (max-width: 540px) {
+  #structure-preview .head.float h2 { display: none }
+  #structure-preview .head.float { justify-content: flex-end; right: 10px }
+  .preview-heading { padding: 0 6px 12px }
+}
 dialog .head {
   margin-bottom: 16px;
 }
@@ -2976,7 +3030,6 @@ dialog summary {
 
 /* Local target-to-ligand workspace */
 .nav { gap: clamp(18px, 3.2vw, 64px); }
-.inspect-target { padding: 0 5px; }
 .design-grid, .design-columns, .design-verdict, .design-method dl {
   display: grid;
   gap: 20px;

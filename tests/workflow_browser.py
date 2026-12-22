@@ -60,10 +60,19 @@ def check_workflow(browser, hosted):
     page.wait_for_selector(launch + ":enabled")
     assert page.inner_text(launch) == ("Run workflow" if hosted else "运行工作流")
     page.fill("#ask [name=question]", "What does the record show?")
+    if hosted:
+        page.click("#materials summary")
+        page.set_input_files("#ask [name=structure]", SAMPLE)
+        page.set_input_files("#local-pdb", SAMPLE)
+        page.click('[data-act="close-preview"]')
+        assert page.evaluate("document.querySelector('#ask [name=structure]').files.length") == 1
     page.click(launch)
     page.wait_for_selector("#review-outcome:visible")
     assert len(sent) == 1 and sent[0]["question"] == "What does the record show?"
     assert "criteria" not in sent[0]
+    if hosted:
+        assert set(sent[0]["structure"]) == {"atom_records", "chain_count"}
+        assert sent[0]["structure"]["atom_records"] > 0 and "ATOM " not in json.dumps(sent[0])
     page.goto(base + "?structure")
     page.fill("#ask [name=question]", "Check the reference")
     page.fill("#ask [name=constraints]", "Public evidence")
@@ -73,7 +82,19 @@ def check_workflow(browser, hosted):
     else:
         page.fill("#pdb", "1iep")
         page.press("#pdb", "Enter")
-    page.wait_for_selector("canvas")
+    page.wait_for_selector("#structure-preview canvas")
+    assert not page.locator("#project-workflow, .project-records").count()
+    assert not page.is_visible("#ask")
+    for width in (320, 390, 768, 1280):
+        page.set_viewport_size({"width": width, "height": 840})
+        assert page.locator("#structure-preview").evaluate("el => el.scrollWidth <= el.clientWidth")
+    page.click('[data-act="close-preview"]')
+    assert len(sent) == 1
+    page.click('[data-act="question"]')
+    assert page.input_value("#start-id") == ""
+    if not hosted:
+        page.fill("#start-id", "1IEP")
+    page.click("#project-form button[type=submit]")
     assert page.input_value("#notes") == "Check the reference"
     assert page.input_value("#criteria") == "Cite sources"
     assert not page.locator("#decision").is_visible()
@@ -99,8 +120,7 @@ def check_workflow(browser, hosted):
     assert body["question"].endswith("\nCite sources")
     assert body["constraints"] == "Public evidence"
     if hosted:
-        assert set(body["structure"]) == {"atom_records", "chain_count"}
-        assert body["structure"]["atom_records"] > 0 and "ATOM " not in json.dumps(body)
+        assert "structure" not in body and not body["target"]
     else:
         assert body["target"] == "1IEP" and body["engine"] == "codex_api"
     assert not errors, errors

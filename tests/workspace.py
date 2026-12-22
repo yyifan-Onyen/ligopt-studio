@@ -85,24 +85,46 @@ def check_workspace():
             "name": "structure.pdb", "mimeType": "text/plain", "buffer": sample
         })
         page.wait_for_selector("canvas")
-        assert page.inner_text("h1") == "structure"
+        assert page.inner_text("#preview-title") == "structure"
         assert remote not in requests
-        assert page.input_value("#notes") == "Keep this question"
-        assert page.input_value("#criteria") == "Cite sources"
-        assert page.input_value("#constraints") == "Use public evidence"
-        assert not page.locator("#sources").is_visible()
-        assert not page.locator("[data-check]").first.is_visible()
-        assert page.locator("#project-workflow button[type=submit]").is_disabled()
-        page.click('[data-act="new"]')
-        page.click('dialog [data-act="start"]')
+        assert not page.locator("#ask").is_visible()
+        assert not page.locator("#project-workflow, .project-records, [data-act=launch-design]").count()
+        page.select_option("#style", "trace")
+        page.click('[data-act="in"]')
+        page.click('[data-act="reset"]')
+        page.click('[data-act="expand"]')
+        page.keyboard.press("Escape")
+        assert page.is_visible("#structure-preview canvas")
+        assert not page.locator("body.expanded").count()
+        page.keyboard.press("Escape")
+        page.wait_for_selector("#ask")
+        assert page.input_value('#ask [name="question"]') == "Keep this question"
+        assert page.input_value('#ask [name="criteria"]') == "Cite sources"
+        assert page.input_value('#ask [name="constraints"]') == "Use public evidence"
         page.fill("#pdb", "1iep")
         page.press("#pdb", "Enter")
-        page.wait_for_selector("canvas")
+        page.wait_for_selector("#structure-preview canvas")
         assert remote in requests
-        assert page.input_value("#notes") == ""
-        assert not page.locator(".score").count()
+        assert page.inner_text("#preview-title") == "PDB 1IEP"
+        assert not page.locator(".score, #project-workflow").count()
         assert not any(url.endswith(("assets/example.json", "assets/1iep.pdb")) for url in requests)
-        page.click('[data-act="new"]')
+        page.click('[data-act="close-preview"]')
+        page.route("https://rest.uniprot.org/**", lambda route: route.fulfill(
+            json={"primaryAccession": "P00520", "organism": {"scientificName": "Mus musculus"},
+                  "uniProtKBCrossReferences": [{"database": "PDB", "id": "1IEP"}]},
+            headers={"Access-Control-Allow-Origin": "*"},
+        ))
+        page.fill("#pdb", "P00520")
+        page.press("#pdb", "Enter")
+        page.click('#structure-preview [data-act="linked"]')
+        page.wait_for_selector("#structure-preview canvas")
+        assert page.inner_text("#preview-title") == "PDB 1IEP"
+        page.click('[data-act="expand"]')
+        page.click('[data-act="change-pdb"]')
+        assert not page.locator("body.expanded").count()
+        assert page.input_value("#linked") == "1IEP"
+        page.click('[data-act="close-preview"]')
+        assert page.input_value('#ask [name="target"]') == ""
         page.click('[data-act="demo"]')
         page.wait_for_selector(".score")
         check_navigation()

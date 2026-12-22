@@ -19,8 +19,8 @@ def check(url, structure):
             lambda req: external.append(req.url) if req.url.startswith("https:") else None,
         )
         page.goto(url)
-        page.set_input_files("#local-pdb", structure)
-        page.click('[data-act="launch-design"]')
+        page.click('nav [data-act="design"]')
+        page.set_input_files("#design-file", structure)
         page.wait_for_selector("#design-form")
         assert structure.name in page.inner_text("main")
         assert page.input_value("#design-mode") == "wide"

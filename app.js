@@ -19,7 +19,8 @@ let reportSource = {}
 
 const $ = (q) => document.querySelector(q)
 const app = $("#app"),
-  modal = $("#modal")
+  modal = $("#modal"),
+  preview = $("#structure-preview")
 let zh = navigator.language.startsWith("zh")
 try {
   zh = (localStorage.getItem("ligopt-language") ?? (zh ? "zh" : "en")) === "zh"
@@ -80,7 +81,7 @@ function show(title, body) {
   if (!modal.open) modal.showModal()
 }
 
-let draftID = ""
+let draftID = "", previewRecord = null
 const design = designView({
   t, esc, icon, button, download,
   refresh: () => { if (tab === "design") render() },
@@ -95,7 +96,7 @@ const research = researchView({t, esc, icon, download, open(id) {
 const structureFiles = new WeakMap()
 function launchDesign() {
   const file = model && structureFiles.get(model)
-  design.prepare(file ? "" : target?.pdb || target?.uniprot || draftID.trim().toUpperCase(), file)
+  design.prepare(file ? "" : target?.pdb || target?.uniprot || "", file)
   navigate("design")
 }
 const blank = () => !target && !report
@@ -126,12 +127,11 @@ function entry() {
     </div>
     <div class="launch-content">
      ${research.composer()}
-     <div class="inspect-caption">${t("Open a structure · optional", "查看结构 · 可选")}</div>
+     <div class="inspect-caption">${t("Open a structure", "查看结构")}</div>
      <form id="pdb-form" class="lookup" novalidate>
       ${icon("search", 22)}
       <input id="pdb" placeholder="${t("PDB or UniProt ID", "PDB 或 UniProt 编号")}" aria-label="${t("PDB or UniProt ID", "PDB 或 UniProt 编号")}" spellcheck="false" aria-describedby="problem" autocomplete="off" value="${esc(draftID)}">
-      <button class="bare inspect-target" type="submit">${t("View", "查看")}</button>
-      ${button("launch-design", "flask-conical", t("Design", "设计配体"), "primary")}
+      <button class="primary" type="submit">${t("View", "查看")}</button>
      </form>
      <label class="drop" id="drop">
        ${icon("cloud-upload", 24)}
@@ -276,10 +276,10 @@ function heading() {
  ${!target ? button("import", "upload", t("Open file", "打开文件")) : ""}
  ${button("export", "download", target ? (report || tab === "review" ? t("Save project", "保存项目") : t("Save brief", "保存需求")) : t("Export report", "导出报告"))}</div></section>`
 }
-function viewerPanel() {
+function viewerPanel(structure = model, record = target) {
   const title = t("Structure viewer", "结构查看器")
-  if (!model && target?.uniprot) return proteinPanel()
-  if (!model)
+  if (!structure && record?.uniprot) return proteinPanel(record)
+  if (!structure)
     return `<section class="card placeholder">${icon("box", 40)}<h2>${title}</h2><p>${t("The imported report contains no coordinates.", "导入的报告不含结构坐标。")}</p>${report.pdb ? button("load-structure", "globe", t("Load from RCSB", "从 RCSB 载入") + " · " + report.pdb) : ""}</section>`
   return `<section class="card viewer" id="viewer">
  <canvas tabindex="0" aria-label="${t("Protein. Drag or use arrow keys to rotate.", "蛋白质结构，拖动或用方向键旋转。")}"></canvas>
@@ -287,20 +287,60 @@ function viewerPanel() {
  <label class="select"><select id="style" aria-label="${t("Display style", "显示方式")}"><option value="ribbon">${t("Ribbon", "丝带")}</option><option value="trace" ${style === "trace" ? "selected" : ""}>${t("Backbone", "主链")}</option></select>${icon("chevron-down", 15)}</label>
  ${ib("expand", "maximize", t("Expand viewer", "放大视图"))}</div></div>
  <div class="viewer-buttons">${ib("in", "plus", t("Zoom in", "放大"))}${ib("out", "minus", t("Zoom out", "缩小"))}${ib("reset", "rotate-ccw", t("Reset view", "重置视图"))}</div>
- <div class="viewer-bottom"><span class="chain"><span class="swatch"></span>${t("Chain", "链")} ${esc(model.chain)}</span>
- ${model.atoms.length ? button("ligand", "", `<span class="dot gold"></span>${t("Reference", "参照配体")} · STI`, "bare", `aria-pressed="${ligand}"`) : ""}
- ${target?.options && !report ? button("change-pdb", "layers", t("Other entries", "其他结构"), "bare") : `<span class="hint">${icon("move-3d", 16)}${t("Drag to rotate", "拖动旋转")}</span>`}</div>
+ <div class="viewer-bottom"><span class="chain"><span class="swatch"></span>${t("Chain", "链")} ${esc(structure.chain)}</span>
+ ${structure.atoms.length ? button("ligand", "", `<span class="dot gold"></span>${t("Reference", "参照配体")} · STI`, "bare", `aria-pressed="${ligand}"`) : ""}
+ ${record?.options && !report ? button("change-pdb", "layers", t("Other entries", "其他结构"), "bare") : `<span class="hint">${icon("move-3d", 16)}${t("Drag to rotate", "拖动旋转")}</span>`}</div>
  </section>`
 }
-function mountViewer() {
-  if (!model || !$("canvas")) return
-  viewerHandle = viewer($("canvas"), model)
+function resetViewer() {
+  viewerHandle?.dispose()
+  viewerHandle = null
+  document.body.classList.remove("expanded")
+  $("#nav").inert = false
+}
+function mountViewer(structure = model) {
+  if (!structure || !$("#viewer canvas")) return
+  viewerHandle = viewer($("#viewer canvas"), structure)
   if (!ligand || style !== "ribbon") viewerHandle.set(style, ligand)
   $("#style").onchange = (e) => {
     style = e.target.value
     viewerHandle.set(style, ligand)
   }
 }
+// Inspect a structure without creating a project or replacing the workspace form.
+function showPreview(record, structure = null) {
+  cancelPending()
+  $("#problem").textContent = ""
+  resetViewer()
+  previewRecord = record
+  style = "ribbon"
+  ligand = true
+  const details = [
+    structure && record.uniprot,
+    structure?.method,
+    structure?.resolution && structure.resolution + " Å",
+  ].filter(Boolean)
+  preview.innerHTML = `<div class="preview-heading">
+    <div><h1 id="preview-title">${esc(record.pdb ? "PDB " + record.pdb : record.name)}</h1>
+    ${details.length ? `<small>${esc(details.join(" · "))}</small>` : ""}</div>
+    ${ib("close-preview", "x", t("Close viewer", "关闭查看器"))}
+  </div>${viewerPanel(structure, record)}`
+  if (!preview.open) preview.showModal()
+  mountViewer(structure)
+  preview.querySelector("canvas, select")?.focus({preventScroll:true})
+}
+function closePreview() {
+  // A deferred dialog close event could cancel the next lookup.
+  cancelPending()
+  resetViewer()
+  preview.close()
+  previewRecord = null
+  preview.replaceChildren()
+}
+preview.addEventListener("cancel", (event) => {
+  event.preventDefault()
+  closePreview()
+})
 function resultText() {
   const { search: s, review: r } = report
   if (!r)
@@ -774,7 +814,7 @@ function startQuestion() {
   if (!draft) return
   show(t("Start a project", "新建项目"), views.setup())
   $("#start-question").value = draft.notes
-  const reference = ($("#ask")?.elements.target.value || draftID).trim().toUpperCase()
+  const reference = ($("#ask")?.elements.target.value || "").trim().toUpperCase()
   if (idPattern.test(reference)) $("#start-id").value = reference
   $("#project-form").onsubmit = (e) => {
     e.preventDefault()
@@ -991,10 +1031,8 @@ function render() {
   research.dispose()
   design.dispose()
   hideTip()
-  viewerHandle?.dispose()
-  viewerHandle = null
-  document.body.classList.remove("expanded")
-  $("#nav").inert = false
+  if (preview.open) closePreview()
+  else resetViewer()
   top()
   const landing = blank() && tab === "home"
   document.body.classList.toggle("landing", landing)
@@ -1180,20 +1218,16 @@ async function lookupProtein(accession) {
           label: [ref.id, props.Method, props.Resolution].filter((v) => v && v !== "-").join("  ·  "),
         }
       })
-    const current = target
-    const draft = research.projectDraft()
-    if (!draft) return
-    target = {
-      name: record.genes?.[0]?.geneName?.value || accession,
-      uniprot: accession,
-      pdb: null,
-      ...draft,
-      checks: Array(5).fill(false),
-      ...current,
-      protein,
-      organism: record.organism.scientificName,
-      options,
+    const metadata = { protein, organism: record.organism.scientificName, options }
+    if (!target) {
+      showPreview({
+        name: record.genes?.[0]?.geneName?.value || accession,
+        uniprot: accession,
+        ...metadata,
+      })
+      return
     }
+    Object.assign(target, metadata)
     model = null
     style = "ribbon"
     ligand = true
@@ -1209,21 +1243,21 @@ async function lookupProtein(accession) {
     clearTimeout(timeout)
   }
 }
-function proteinPanel() {
-  const options = target.options
+function proteinPanel(record) {
+  const options = record.options
   return `<section class="card pad protein">
  <h2>${icon("dna", 22)}${t("Protein record", "蛋白记录")}</h2>
- <h3>${esc(target.protein)}</h3>
+ <h3>${esc(record.protein)}</h3>
  ${rows([
-   [t("Organism", "物种"), esc(target.organism)],
-   ["UniProt", esc(target.uniprot)],
+   [t("Organism", "物种"), esc(record.organism)],
+   ["UniProt", esc(record.uniprot)],
    [t("Linked PDB entries", "关联 PDB 记录"), options.length],
  ])}
  ${
    options.length
      ? `<p>${t("Choose a reference for visual inspection. The longest mapped chain in the first model is shown when chain information is available.", "请选择要查看的参照结构。有映射信息时显示首个模型中最长的匹配链。")}</p>
- <div class="line"><label class="select"><select id="linked" aria-label="${t("Linked PDB entries", "关联 PDB 记录")}">${options.map((o) => `<option value="${o.code}">${esc(o.label)}</option>`).join("")}</select>${icon("chevron-down", 16)}</label>${button("linked", "box", t("View structure", "查看结构"), "primary")}</div><p class="warn" id="problem" role="status"></p>`
-     : `<p>${t("No linked four-character PDB entries were returned. You can still export the project brief.", "未返回关联的四位 PDB 编号。仍可整理并导出项目需求。")}</p>`
+ <div class="line"><label class="select"><select id="linked" aria-label="${t("Linked PDB entries", "关联 PDB 记录")}">${options.map((o) => `<option value="${o.code}">${esc(o.label)}</option>`).join("")}</select>${icon("chevron-down", 16)}</label>${button("linked", "box", t("View structure", "查看结构"), "primary")}</div><p class="warn" id="${record === previewRecord ? "preview-problem" : "problem"}" role="status"></p>`
+     : `<p>${t("No linked four-character PDB entries were returned.", "未返回关联的四位 PDB 编号。")}</p>`
  }
  </section>`
 }
@@ -1253,11 +1287,11 @@ async function loadStructure(code, file = null, attach = false, linked = null) {
   request?.abort()
   const controller = (request = new AbortController())
   const timeout = setTimeout(() => controller.abort(), 18000)
-  const problem = $("#problem")
+  const problem = preview.open ? $("#preview-problem") : $("#problem")
   if (problem) problem.textContent = t("Reading structure…", "正在读取结构…")
   try {
     if (file && file.size > 10000000) throw Error()
-    const hash = file ? await fingerprint(file) : null
+    const hash = attach && file ? await fingerprint(file) : null
     if (request !== controller) return
     if (attach && file && target?.structure_sha256 !== hash) {
       problem.textContent = t(
@@ -1288,8 +1322,15 @@ async function loadStructure(code, file = null, attach = false, linked = null) {
         return
       }
     }
-    const draft = research.projectDraft()
-    if (!draft) return
+    if (!attach && !target) {
+      const name = file?.name.replace(/\.(pdb|ent)$/i, "").trim().slice(0, 80)
+      showPreview({
+        ...(linked ? previewRecord : {}),
+        pdb: code,
+        name: name || previewRecord?.name || t("Local structure", "本地结构"),
+      }, loaded)
+      return
+    }
     model = loaded
     if (file) structureFiles.set(loaded, file)
     style = "ribbon"
@@ -1297,20 +1338,6 @@ async function loadStructure(code, file = null, attach = false, linked = null) {
     if (linked) {
       target.chain = loaded.chain
       target.pdb = code
-    } else if (!attach) {
-      report = null
-      target = {
-        pdb: code,
-        structure_sha256: hash,
-        name: code
-          ? "PDB " + code
-          : file.name
-              .replace(/\.(pdb|ent)$/i, "")
-              .trim()
-              .slice(0, 80) || t("Local structure", "本地结构"),
-        ...draft,
-        checks: Array(5).fill(false),
-      }
     }
     modal.close()
     navigate("home")
@@ -1362,7 +1389,7 @@ function help() {
     `<h3>${t("Start with a question or a protein", "从研究问题或靶点开始")}</h3>
     <p>${t("Enter a research question. Add a structure, constraints or success criteria if helpful. Run workflow starts an evidence review. Design is a separate workspace. Save your brief to reopen it later.", "输入研究问题，按需添加结构、研究约束和成功标准。点击“运行工作流”开始核查证据。配体设计有独立入口。保存需求后可重新打开。")}</p>
     <p>${t("Enter a four-character PDB ID to open a public structure, or a UniProt accession to see the protein record and choose a linked structure. Lookups send the identifier to RCSB PDB or UniProt.", "输入四位 PDB 编号可查看公开结构，输入 UniProt 主编号可查看蛋白记录并选择关联结构。查询时会向相应的公开数据库发送编号。")}</p>
-    <p>${t("Drop a .pdb or .ent file up to 10 MB. Drag to rotate the structure and scroll to zoom. Export the brief before leaving.", "可拖入不超过 10 MB 的 .pdb 或 .ent 文件。拖动可旋转结构，滚轮可缩放。离开前请导出项目需求。")}</p>
+    <p>${t("Drop a .pdb or .ent file up to 10 MB. Drag to rotate the structure and scroll to zoom. Close the viewer to return to your question.", "可拖入不超过 10 MB 的 .pdb 或 .ent 文件。拖动可旋转结构，滚轮可缩放。关闭查看器即可返回原来的研究问题。")}</p>
     <h3>${t("Explore the tools", "浏览工具")}</h3>
     <p>${t("Filter by paper or workflow stage. Select a name to see its source and page. Open a completed report to inspect recorded calls and scores.", "工具库支持按论文来源和阶段筛选，点选名称可查看出处和页码。导入已完成的 LigOpt 报告可查看实际调用和评分。")}</p>
     <h3>${t("Optional example", "可选示例")}</h3>
@@ -1432,10 +1459,12 @@ const actions = {
   },
   new: newTarget,
   linked: () => {
-    const entry = target.options.find((o) => o.code === $("#linked").value)
+    const entry = (previewRecord || target).options.find((o) => o.code === $("#linked").value)
     if (entry) loadStructure(entry.code, null, false, entry)
   },
+  "close-preview": closePreview,
   "change-pdb": () => {
+    if (previewRecord) return showPreview({ ...previewRecord, pdb: null })
     target.pdb = null
     target.chain = null
     target.checks.fill(false)
@@ -1490,7 +1519,10 @@ document.addEventListener("click", (event) => {
 })
 document.addEventListener("keydown", (e) => {
   if (e.key === "Escape") hideTip()
-  if (e.key === "Escape" && document.body.classList.contains("expanded")) expand()
+  if (e.key === "Escape" && document.body.classList.contains("expanded")) {
+    e.preventDefault()
+    expand()
+  }
 })
 function followLibraryLink() {
   const match = /^#tools(?:\/([a-z]+))?$/.exec(location.hash)

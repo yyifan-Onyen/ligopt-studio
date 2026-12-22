@@ -32,6 +32,8 @@ jobs:
           cp index.html app.js design.js viewer.js report.js tools.js project.js project-view.js style.css .nojekyll _site/
           cp library.js research.js cloud.js _site/
           cp -r assets _site/
+          # Version the module graph and stylesheet together on every deployment.
+          sed -Ei "s#(\./[[:alnum:]-]+\.(js|css))\"#\1?v=$GITHUB_SHA\"#g" _site/index.html _site/*.js
       - name: Interpret public demo scores
         if: github.event_name == 'workflow_dispatch' && inputs.refresh_ai
         env:

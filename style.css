@@ -3320,7 +3320,7 @@ dialog .paired-review h2 { display: none; }
 .run-heading > div:first-child { flex: 1 1 410px; min-width: 0 }
 .run-heading h1 { font-size: clamp(1.3rem,2.2vw,1.85rem); margin: 6px 0 }
 .run-heading .actions { flex-wrap: wrap }
-.review-grid { display: grid; grid-template-columns: minmax(180px,.65fr) minmax(0,1.4fr) minmax(0,1.2fr); gap: 15px; align-items: start }
+.review-grid { display: grid; grid-template-columns: minmax(250px,1fr) minmax(0,2fr); gap: 15px; align-items: start }
 .review-grid > .card, #review-outcome { min-width: 0; padding: 20px; border-radius: 18px }
 .review-grid h2 { margin: 0 0 16px; flex-wrap: wrap; font-size: 16px }
 .run-desk small, .ask small { color: var(--muted); font-size: 12px; font-weight: 450; line-height: 1.5 }
@@ -3339,7 +3339,8 @@ dialog .paired-review h2 { display: none; }
 #inspect-event .bare + .bare { margin-left: 6px }
 #event-log, #inspect-event { max-height: min(65vh,780px); overflow: auto; scrollbar-width: thin }
 .activity-item { padding: 6px 0; border-top: 1px solid var(--border) }
-.activity-item .bare { display: grid; gap: 5px; padding: 10px; text-align: left; justify-content: start; width: 100%; height: auto; line-height: 1.45; white-space: normal; font-size: 14px; border-radius: 9px }
+.activity-item .bare, .activity-item .event-row { display: grid; gap: 5px; padding: 10px; text-align: left; justify-content: start; width: 100%; height: auto; line-height: 1.45; white-space: normal; font-size: 14px; border-radius: 9px }
+.activity-item .event-row.selected { box-shadow: inset 3px 0 var(--accent) }
 .activity-item strong { font-weight: 550 }
 .activity-item .selected, .activity-item .bare:hover { background: #fcf1e6 }
 .activity-item details { padding: 0 10px }
@@ -3352,7 +3353,7 @@ dialog .paired-review h2 { display: none; }
 #review-outcome { margin-top: 16px }
 #review-outcome p { margin: 8px 0; font-size: 15px; color: var(--ink) }
 @media (max-width: 970px) {
-  .review-grid { grid-template-columns: repeat(2,minmax(0,1fr)) }
+  .review-grid { grid-template-columns: minmax(0,1fr) }
   .review-grid > :first-child { grid-column: 1/-1 }
   #run-plan { display: flex; gap: 12px; flex-wrap: wrap }
   #run-plan li { padding: 0; border: 0 }

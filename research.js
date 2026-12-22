@@ -7,19 +7,6 @@ const validID = /^[a-f0-9]{32}$/
 const api = "./api/research"
 const local = ["localhost", "127.0.0.1"].includes(location.hostname)
 const hosted = location.origin === "https://yyifan-onyen.github.io"
-const purposes = {
-  identity_lookup:"向 UniProt 或 RCSB 核对提交的公开编号。",
-  archive_review:"核对原始记录、报告和重复评分是否一致。",
-  snapshot_lookup:"核对快照中的记录编号和数据来源。",
-  table_audit:"检查缺失值和不同划分中重复出现的编号。",
-  structure_inventory:"统计 PDB 文件中的原子记录和链。",
-  pubmed:"核对 PubMed 题录和 PMID。",
-  pubmed_abstract:"按 PMID 读取 PubMed 收录的论文摘要。",
-  europe_pmc:"通过 Europe PMC 核对论文编号并读取摘要。",
-  crossref:"通过 Crossref 核对 DOI、出版信息和更新记录。",
-  citation_compare:"比较不同数据库中的论文编号，识别重复收录。",
-  "semantic-scholar":"核对 Semantic Scholar 返回的 PMID。",
-}
 const units = {
   browser:["Browser","浏览器"], identity_lookup:["Check public record","核对公开记录"],
   "review.started":["GPT-5.5 is planning checks","GPT-5.5 正在规划核查"],
@@ -369,7 +356,6 @@ export function researchView({ t, esc, icon, download, open }) {
         <aside class="card"><h2>${icon("workflow")}${t("Workflow","工作流程")}</h2><ol id="run-plan"></ol><div id="review-sources"></div><div id="structure-panel"></div></aside>
         <section class="card"><h2>${icon("layers")}${t("Agent activity","执行动态")}<small id="stream-state" role="status"></small></h2>
           <div id="event-log"></div></section>
-        <aside class="card"><h2>${icon("scan")}${t("Inspector","详情")}</h2><div id="inspect-event"></div></aside>
       </div>
       <section class="card" id="review-outcome" hidden></section>
     </section>`
@@ -386,52 +372,6 @@ export function researchView({ t, esc, icon, download, open }) {
       return name+" · "+label(row.event)
     }
     return label(row.event)
-  }
-  function inspector(row) {
-    focus=row.seq
-    for (const btn of document.querySelectorAll("[data-seq]")) btn.classList.toggle("selected",+btn.dataset.seq===row.seq)
-    const data=row.data, value=data.observation
-    const action=events.find(r=>r.seq===row.parent)
-    const decision=events.find(r=>r.data.evidence===row.seq && r.event==="decision.recorded")
-    const details=(name,body)=>`<h3>${name}</h3>${body}`
-    const pairs = d => `<dl>${Object.entries(d).map(([k,v])=>`<div><dt>${esc(k)}</dt><dd>${esc(Array.isArray(v)?v.map(x=>typeof x==="object"?JSON.stringify(x):x).join(", "):v)}</dd></div>`).join("")}</dl>`
-    let output=""
-    if(data.registry) output+=details(t("Connected tools","已接入的工具")+" · "+data.registry.length,data.registry.map(k=>esc(label(k))).join(" · "))
-    if(data.actions&&data.available) output+=details(t("Available this round","本轮可选工具"),data.available.map(k=>esc(label(k))).join(" · ")||t("No matching inputs","没有匹配的输入"))
-    if(data.observed?.length) output+=details(t("Results sent to GPT-5.5","提交给 GPT-5.5 的结果"),data.observed.map(evidenceLink).join(" "))
-    if(row.actor==="model"&&data.round) output+=details(t("Selected checks","模型选择的检查"),data.steps.map(k=>esc(label(k))).join(" · ")||t("No further checks","无需继续检查"))
-    if (data.tool) {
-      const purpose = data.purpose || action?.data.purpose
-      const ref = toolInfo(data.tool)
-      const note = purpose ? t(purpose,purposes[data.tool] || purpose) :
-        (data.projection ? t(ref.description,ref.explanation) : "")
-      output+=`<code>${esc(data.tool)}</code>${note?`<p>${esc(note)}</p>`:""}`
-    }
-    if(value?.record) {
-      const {abstract,abstract_truncated,...record}=value.record
-      output+=details(t("Database record","数据库记录"),pairs(record))
-      if(abstract) output+=details(t("Indexed abstract","收录摘要"),`<p>${esc(abstract)}${abstract_truncated?"…":""}</p>`)
-      const href=value.provenance?.[0]?.url
-      if(/^https:\/\/(?:data\.rcsb\.org|rest\.uniprot\.org|eutils\.ncbi\.nlm\.nih\.gov|www\.ebi\.ac\.uk|api\.crossref\.org)\//.test(href)) output+=`<a href="${esc(href)}" class="accent" target="_blank" rel="noopener noreferrer">${t("Open original record","打开原始记录")}</a>`
-      output+=details(t("Source","资料来源"),pairs({source:value.source,retrieved_at:value.retrieved_at,
-        url:value.provenance[0]?.url,sha256:value.snapshot_sha256||value.response_sha256}))
-    } else if (value?.archive) {
-      output+=pairs({selected:value.selected,baseline:value.baseline,method:value.method,
-        source:value.source_actor,tools:value.used+" / "+value.enabled})
-      if(value.rounds.length) output+=details(t("Candidate history","候选历史"), value.rounds.map(r=>
-        `<details><summary>${t("Round","轮次")} ${r.number} · ${r.proposed} → ${r.picked.length}</summary>${json(r.picked)}</details>`).join(""))
-      if(value.repeats.length) output+=details(t("Paired checks","配对复核"),pairs(Object.fromEntries(value.repeats.map(r=>[`Seed ${r.seed}`,`${r.baseline} → ${r.selected} · ${r.passed?t("pass","通过"):t("miss","未通过")}`]))))
-      output+=`<a class="bare accent" href="#design/${esc(value.archive)}">${t("Open full saved result","查看完整历史结果")} ↗</a>`
-    } else if (value) output+=details(t("Observation","观察结果"),json(value))
-    if (action?.data.input) output+=details(t("Input","输入参数"),json(action.data.input))
-    if (action?.data.source_event>1) output+=details(t("Identifier source","编号来源"),evidenceLink(action.data.source_event))
-    const next=events.find(r=>r.seq>row.seq&&r.actor==="model"&&r.data.observed?.includes(row.seq))
-    if(next)output+=details(t("Used in","后续使用"),`<button class="bare accent" data-jump="${next.seq}">#${next.seq} ${esc(entryName(next))}</button>`)
-    if (decision) output+=details(t("Decision","判断"),`<button class="bare accent" data-jump="${decision.seq}">#${decision.seq} ${esc(label(decision.data.verdict))}</button>`)
-    if (row.parent) output+=`<button class="bare accent" data-jump="${row.parent}">← ${t("Source event","来源事件")} #${row.parent}</button>`
-    $("#inspect-event").innerHTML=`<small>#${row.seq} · ${esc(actorLabel(row.actor))} · ${esc(label(replay?"replay":row.origin))}</small>
-      <h3>${esc(entryName(row))}</h3>${output}
-      <details ${!value?"open":""}><summary>${t("Recorded event","原始事件")}</summary>${json(row)}</details>`
   }
   function drawStructure(info, uploaded) {
     const panel=$("#structure-panel")
@@ -586,8 +526,8 @@ export function researchView({ t, esc, icon, download, open }) {
     const round=row.data.round?t("Round ","第 ")+row.data.round+t(""," 轮")+" · ":""
     const item=document.createElement("div")
     item.className="activity-item"
-    item.innerHTML=`<button class="bare" data-seq="${row.seq}"><small>#${row.seq} · ${stamp(row.time)} · ${esc(actorLabel(row.actor))}${replay?" · "+esc(label("replay")):row.origin!=="live"?" · "+esc(label(row.origin)):""}</small>
-      <strong>${esc(round)}${esc(entryName(row))}${detail?" · "+esc(label(detail)):""}</strong></button>
+    item.innerHTML=`<div class="event-row" tabindex="-1" data-seq="${row.seq}"><small>#${row.seq} · ${stamp(row.time)} · ${esc(actorLabel(row.actor))}${replay?" · "+esc(label("replay")):row.origin!=="live"?" · "+esc(label(row.origin)):""}</small>
+      <strong>${esc(round)}${esc(entryName(row))}${detail?" · "+esc(label(detail)):""}</strong></div>
       ${row.event.startsWith("tool.")?`<details><summary>${esc(row.data.tool)}${row.data.elapsed_ms!=null?" · "+row.data.elapsed_ms+" ms":""}</summary>${json(row.data)}</details>`:""}`
     body.append(item)
     if(stick && !focus) body.scrollTop=body.scrollHeight
@@ -610,13 +550,16 @@ export function researchView({ t, esc, icon, download, open }) {
     status.textContent=t("Connecting","连接中")
     $("#stop-review").hidden=$("#ask-again").hidden=true
     $(".run-desk").onclick=e=>{
-      const btn=e.target.closest("[data-seq],[data-jump]")
-      if(!btn) return
-      const n=Number(btn.dataset.seq||btn.dataset.jump)
-      inspector(events[n-1])
-      if(btn.dataset.jump) $(`[data-seq="${n}"]`).scrollIntoView({block:"nearest"})
-      $("#inspect-event").scrollTop=0
-      if(innerWidth<880) $("#inspect-event").scrollIntoView({block:"start"})
+      const jump=e.target.closest("[data-jump]")
+      if(!jump) return
+      const n=Number(jump.dataset.jump)
+      const entry=$(`#event-log [data-seq="${n}"]`)
+      if(!entry) return
+      $("#event-log .selected")?.classList.remove("selected")
+      focus=n
+      entry.classList.add("selected")
+      entry.focus({preventScroll:true})
+      entry.scrollIntoView({block:"center"})
     }
     $("#get-log").onclick=async()=>{
       if(hosted && !sample) return download(exportReview(id),"ligopt-review-"+id.slice(0,8)+".json")
@@ -636,11 +579,6 @@ export function researchView({ t, esc, icon, download, open }) {
     const paint=()=>{
       if (!events.length) return
       renderState()
-      const auto=events.findLast(r=>r.event==="tool.completed"&&r.data.observation?.record) ||
-        events.findLast(r=>r.event==="tool.completed") || events.at(-1)
-      const selected=focus
-      inspector(selected?events[selected-1]:auto)
-      focus=selected
     }
     async function connect() {
       if(sample) {

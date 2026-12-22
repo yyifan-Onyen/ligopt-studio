@@ -71,6 +71,12 @@ def check_workflow(browser, hosted):
     assert len(sent) == 1 and sent[0]["question"] == "What does the record show?"
     assert sent[0]["question"] not in page.inner_text(".run-heading")
     assert page.is_visible("#run-meta") and page.is_visible("#get-log")
+    assert not page.locator("#inspect-event").count()
+    assert page.locator(".review-grid > .card").count() == 2
+    evidence = page.locator("#review-outcome [data-jump]").first
+    seq = evidence.get_attribute("data-jump")
+    evidence.click()
+    assert page.is_visible(f'#event-log .selected[data-seq="{seq}"]')
     assert "criteria" not in sent[0]
     if hosted:
         assert set(sent[0]["structure"]) == {"atom_records", "chain_count"}

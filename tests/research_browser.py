@@ -52,7 +52,8 @@ def check(url):
         page.click("#ask button[type=submit]")
         page.wait_for_selector("#review-outcome:visible", timeout=80000)
         assert "P53779" in page.inner_text("#review-outcome")
-        assert "MK10_HUMAN" in page.inner_text("#inspect-event")
+        assert not page.locator("#inspect-event").count()
+        assert "MK10_HUMAN" in page.text_content("#event-log")
         page.wait_for_selector("#structure-panel canvas")
         assert page.locator("#structure-panel canvas").evaluate(
             "(c) => c.getBoundingClientRect().top > document.querySelector('#run-meta').getBoundingClientRect().bottom"
@@ -69,7 +70,7 @@ def check(url):
         page.wait_for_selector("#review-outcome:visible")
         assert "历史回放" in page.inner_text("#stream-state")
         page.locator("#review-outcome button").first.click()
-        assert "候选历史" in page.inner_text("#inspect-event")
+        assert page.is_visible("#event-log .selected")
         page.locator("#event-log details").first.locator("summary").click()
         assert page.locator("#event-log details[open]").count() == 1
         for width in [320, 390, 768, 1120]:

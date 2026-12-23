@@ -2018,6 +2018,15 @@ html:lang(en) .launch-content h1 em {
   margin: 8px 0 0;
   color: var(--ink);
 }
+.local-tool-status { margin-top: 16px; border-top: 1px solid var(--border); padding-top: 16px }
+.local-tool-status h3 { font-size: 1rem; margin: 0 }
+.local-tool-status p { margin: 8px 0 14px; line-height: 1.55 }
+.registry-check { display:flex; gap: 8px; align-items:center; justify-content:space-between; flex-wrap:wrap; background:#f8f5f0; padding:12px 14px; border-radius:12px }
+.registry-check strong, .registry-check small, .local-tool-status details small { display:block; font-size: .875rem; line-height:1.5 }
+.registry-check small, .local-tool-status details small { margin-top:4px; color:var(--muted) }
+.registry-check button { padding: 4px; font-size:.875rem; height:auto }
+.local-tool-status summary { margin-top: 14px; cursor:pointer; color:var(--accent); font-weight:550 }
+.local-tool-status ul { margin-bottom:0; font-size:.875rem; line-height:1.7; overflow-wrap:anywhere }
 .library-page {
   margin: 32px 0;
 }

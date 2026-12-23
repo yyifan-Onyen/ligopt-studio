@@ -1,5 +1,22 @@
 // Public Studio. The browser sends text and counts only. No provider credentials.
 export const endpoint = "https://ligopt-studio-reviews.beefypepper14.chatgpt.site/review"
+export const monitoredTools = Object.freeze(["edit_ligand","evaluate_candidate"])
+
+// A GET reads the latest declaration flags. It never transmits a report or starts a job.
+export async function toolRegistry() {
+  const response=await fetch(new URL("/registry",endpoint),{
+    credentials:"omit",referrerPolicy:"no-referrer",cache:"no-store",redirect:"error",
+    signal:AbortSignal.timeout(7000)
+  })
+  if(!response.ok) throw Error("registry_unavailable")
+  const {state,checked_at,declarations,web_tools}=await response.json()
+  if(!["current","stale","unknown"].includes(state) || !Array.isArray(web_tools) ||
+     !web_tools.every(tool=>typeof tool==="string") ||
+     (state!=="unknown"&&!Number.isFinite(Date.parse(checked_at))) ||
+     (state==="current"&&!monitoredTools.every(tool=>typeof declarations?.[tool]==="boolean")))
+    throw Error("registry_invalid")
+  return {state,checkedAt:checked_at,declared:state==="current"?declarations:null,webTools:web_tools}
+}
 const historyKey = "ligopt-studio:cloud:1"
 const active = new Map()
 const log = new Map()

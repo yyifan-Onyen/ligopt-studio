@@ -1,4 +1,5 @@
 import { researchView } from "./research.js"
+import { monitoredTools, toolRegistry } from "./cloud.js"
 import { readDesign, funnelPanel, reviewTable } from "./design.js"
 import { projectView } from "./project-view.js"
 import {
@@ -443,11 +444,11 @@ const localStudio = ["localhost", "127.0.0.1"].includes(location.hostname)
 function toolStatus(item) {
   if (paperProviders.has(item.key)) return t("Citation lookup", "题录查询")
   if (!item.local) return t("Reference only", "仅供查阅")
-  if (!report) return t("Run tool", "任务工具")
+  if (!report) return monitoredTools.includes(item.key) ? t("Local tool · replay only","本机工具 · 仅回放") : t("Report entry", "报告条目")
   const calls = report.calls.filter(c => c.tool === item.key)
-  if (calls.some(c => !c.error)) return t("Succeeded in this run", "本次调用成功")
-  if (calls.length) return t("Failed in this run", "本次调用失败")
-  return report.available.includes(item.key) ? t("Enabled, unused", "已开放，未调用") : t("Not enabled", "本次未开放")
+  if (calls.some(c => !c.error)) return t("Returned in saved run", "归档中有成功返回")
+  if (calls.length) return t("Failed in saved run", "归档调用失败")
+  return report.available.includes(item.key) ? t("Unused in saved run", "归档中未调用") : t("Missing from saved run", "归档中未开放")
 }
 
 function paperForm(item) {
@@ -543,6 +544,68 @@ function showReference(key) {
              "本条目供查阅，Studio 不执行这项方法。")}</p>` : ""}`,
   )
   if (paperProviders.has(item.key)) bindPaperLookup(paperProviders.get(item.key))
+  showLocalToolStatus(key)
+}
+
+function showLocalToolStatus(key) {
+  if (!monitoredTools.includes(key)) return
+  const saved = report
+  const panel = document.createElement("section")
+  panel.className = "local-tool-status"
+  const hosted = location.origin === "https://yyifan-onyen.github.io"
+  panel.innerHTML = `
+    <h3>${t("Tool access", "工具可用性")}</h3>
+    <p>${t("This small-molecule tool belongs to the local LigOpt Harness. The web review can inspect its history. Protein binder editing and scoring are unavailable here.",
+           "这是本地 LigOpt Harness 的小分子工具。网页可查看历史调用，无法用它编辑蛋白质或给蛋白结合物评分。")}</p>
+    ${hosted ? `<div class="registry-check"><div aria-live="polite">
+      <strong data-registry></strong><small data-checked></small></div>
+      <button type="button" class="bare accent" data-refresh>${t("Refresh status","刷新状态")}</button></div>` : ""}
+    <details><summary>${saved && saved!==demo ? t("Inspect saved calls", "检查归档调用") : t("Inspect ABL1 example calls", "检查 ABL1 示例调用")}</summary>
+      <div data-archive></div>
+    </details>`
+  modal.append(panel)
+  const details = panel.querySelector("details")
+  const history = panel.querySelector("[data-archive]")
+  details.ontoggle = async () => {
+    if (!details.open || history.textContent) return
+    history.textContent = t("Reading saved calls…", "正在读取历史记录…")
+    try {
+      const archive = saved || readReport(await (await fetch("./assets/example.json")).json())
+      const lines = archive.calls.flatMap((call,i) => call.tool===key
+        ? [`<li>#${i+1} · ${esc(call.tool)} · ${call.error?t("Failed","失败"):t("Returned","已返回")}</li>`] : [])
+      history.innerHTML = `<small>${t("Replay only. No new calculation.","仅回放历史，未进行新计算。")}</small>` +
+        (lines.length ? `<ul>${lines.join("")}</ul>` : `<p>${t("No recorded calls.","没有调用记录。")}</p>`)
+    } catch {
+      history.textContent = t("The saved calls could not be read.","无法读取历史记录。")
+    }
+  }
+  if (!hosted) return
+  const refresh = panel.querySelector("[data-refresh]")
+  const status = panel.querySelector("[data-registry]")
+  const detail = panel.querySelector("[data-checked]")
+  let timer
+  modal.addEventListener("close", () => clearTimeout(timer), {once:true})
+  async function check() {
+    clearTimeout(timer)
+    refresh.disabled = true
+    status.textContent = t("Checking the registry…", "正在读取状态…")
+    detail.textContent = ""
+    try {
+      const data = await toolRegistry()
+      const state = data.declared ? (data.declared[key]?t("Local definition found","本机已定义"):t("Local definition missing","本机未检测到定义"))
+        : data.state==="stale"?t("Status expired","本机状态已过期"):t("No status received","尚未收到本机状态")
+      const web = data.webTools.includes(key)?t("Listed by web service","网页服务已收录"):t("Web execution unavailable","网页不可执行")
+      status.textContent = state+" · "+web
+      detail.textContent = data.checkedAt ? t("Registry checked ","声明检查时间 ")+new Date(data.checkedAt).toLocaleString() : ""
+    } catch {
+      status.textContent = t("Local status unavailable","暂时无法获取本机状态")
+    } finally {
+      refresh.disabled = false
+      if (modal.open && panel.isConnected) timer = setTimeout(check,60000)
+    }
+  }
+  refresh.onclick = check
+  check()
 }
 
 function libraryResults() {
@@ -636,6 +699,7 @@ function showTool(key, order) {
  ${report ? rows(info) : `<p class="sub">${t("This is a tool reference. Import a completed run to inspect recorded calls.", "这里展示工具说明。导入已完成的报告后，可查看实际调用记录。")}</p>`}
  ${used.length ? button("occurrences", "list-ordered", t("Show calls", "查看调用"), "primary", `data-key="${esc(key)}"`) : ""}`,
   )
+  showLocalToolStatus(key)
 }
 function workflow() {
   return `<section class="card workflow">
@@ -703,8 +767,8 @@ function trace() {
          [t("Calls", "调用次数"), report.calls.length],
          [t("Call errors", "调用报错"), report.calls.filter((c) => c.error).length],
        ])
-     : `<p>${t(`${catalog.length} run tools, ${paperProviders.size} citation lookups and ${library.length - catalog.length - paperProviders.size} reference entries. Select a card to check its status and sources.`,
-         `${catalog.length} 个任务工具、${paperProviders.size} 个题录查询和 ${library.length - catalog.length - paperProviders.size} 个资料条目。点击卡片查看可用状态和原文页码。`)}</p>`
+     : `<p>${t(`${catalog.length} tools from saved reports, ${paperProviders.size} citation services and ${library.length - catalog.length - paperProviders.size} references. Open Ligand edits or Candidate scoring to inspect local declarations and saved calls.`,
+         `${catalog.length} 个归档工具、${paperProviders.size} 个题录服务和 ${library.length - catalog.length - paperProviders.size} 个资料条目。点开“配体编辑”或“候选评分”可核对本机定义和历史调用。`)}</p>`
  }
  ${browsing ? sourceBar() : ""}
  <div class="filters"><label class="field">${icon("search")}<input type="search" id="query" aria-label="${t("Find a tool", "查找工具")}" placeholder="${t("Find a tool", "查找工具")}" value="${esc(query)}"></label>
@@ -1503,6 +1567,12 @@ document.addEventListener("keydown", (e) => {
   }
 })
 function followLibraryLink() {
+  const key = location.hash.split("/")[2]
+  if (monitoredTools.includes(key) && location.hash === "#tools/ligopt/"+key) {
+    openLibrary("ligopt")
+    showReference(key)
+    return true
+  }
   const match = /^#tools(?:\/([a-z]+))?$/.exec(location.hash)
   if (!match || (match[1] && !sources.includes(match[1]))) return false
   openLibrary(match[1])

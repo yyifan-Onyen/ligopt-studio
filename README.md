@@ -16,6 +16,12 @@ Only submit public information. The service sends the question (including any su
 
 The latest 20 reviews can be reopened in the same tab when session storage is enabled. Export the trajectory before closing the tab. Review IDs do not grant access to other visitors' questions. The [Protein Harness](https://yyifan-onyen.github.io/ligopt-studio/#harness) page also reads exported CLI summaries in the browser. Imported summaries are unverified.
 
+### Check local tool status
+
+Open [Ligand edits](https://yyifan-onyen.github.io/ligopt-studio/#tools/ligopt/edit_ligand) or [Candidate scoring](https://yyifan-onyen.github.io/ligopt-studio/#tools/ligopt/evaluate_candidate) to see which small-molecule tool definitions the owner's local monitor detected. The monitor publishes two signed flags and a timestamp once a minute. A declaration alone does not confirm runtime readiness. The site marks updates over 150 seconds old as expired.
+
+**Refresh status** reads the latest snapshot from the service. **Inspect saved calls** displays events from a loaded report or the archived ABL1 example. These controls do not submit a job, send report contents to the owner's machine or consume GPT-5.5 quota. Neither tool edits protein binders.
+
 ## Companion research checkout
 
 The sections below describe optional features in the separate research checkout. The hosted review works without this checkout.

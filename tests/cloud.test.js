@@ -63,3 +63,29 @@ test("A broken stream cannot stand in for an assessment",async t=>{
   assert.equal(last.status,"interrupted")
   assert.equal(last.data.reason,"stream_lost")
 })
+
+test("Local source flags are independent of web execution and stale flags are ignored",async t=>{
+  const {toolRegistry}=await import("../cloud.js")
+  const snapshot={
+    state:"current", checked_at:"2026-12-22T00:00:00Z",
+    declarations:{edit_ligand:true,evaluate_candidate:false},
+    web_tools:["identity_lookup"]
+  }
+  const requests=[]
+  t.mock.method(globalThis,"fetch",async (url,opts)=>{
+    requests.push([String(url),opts])
+    return Response.json(snapshot)
+  })
+  const current=await toolRegistry()
+  assert.equal(current.declared.edit_ligand,true)
+  assert.equal(current.declared.evaluate_candidate,false)
+  assert(!current.webTools.includes("edit_ligand"))
+  assert.equal(requests[0][0],new URL("/registry",endpoint).href)
+  assert.equal(requests[0][1].credentials,"omit")
+  assert.equal(requests[0][1].body,undefined)
+  snapshot.state="stale"
+  assert.equal((await toolRegistry()).declared,null)
+  snapshot.state="current"
+  snapshot.declarations.edit_ligand=1
+  await assert.rejects(toolRegistry,/registry_invalid/)
+})
